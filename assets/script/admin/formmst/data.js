@@ -124,8 +124,8 @@ export async function addFlowMaster(data) {
 export async function updateFlowMaster(data) {
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${process.env.APP_API}/formmst/flow/update`,
-            type: 'post',
+            url: `${process.env.APP_API}/flowmst/update`,
+            type: 'Patch',
             dataType: 'json',
             data: data,
             success: function (res) {
@@ -142,7 +142,7 @@ export async function updateFlowMaster(data) {
 export async function deleteFlowMaster(data) {
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${process.env.APP_API}/formmst/flow/delete`,
+            url: `${process.env.APP_API}/flowmst/delete`,
             type: 'post',
             dataType: 'json',
             data: data,
@@ -160,7 +160,7 @@ export async function deleteFlowMaster(data) {
 export async function getStepMaster() {
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${process.env.APP_ENV}/admin/formmaster/getStepMaster`,
+            url: `${process.env.APP_API}/formmst/step/all`,
             type: 'get',
             dataType: 'json',
             success: function (res) {
