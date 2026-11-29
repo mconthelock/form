@@ -21,7 +21,33 @@
             $GLOBALS['version'] = $_ENV['STATE'] == 'production' ? $_ENV['VERSION'] :time();
         }
 
+        protected function requiresAuthCookie($view_name){
+            $relative = str_replace('.', '/', ltrim((string)$view_name, '/'));
+            $viewFile = rtrim($this->views, '/\\') . DIRECTORY_SEPARATOR . $relative . '.blade.php';
+            if (!is_file($viewFile)) {
+                return false;
+            }
+            $head = file_get_contents($viewFile, false, null, 0, 256);
+            if ($head === false) {
+                return false;
+            }
+            return (bool) preg_match('/@extends\s*\(\s*[\'"]layouts[\/.]i?template[\'"]\s*\)/', $head);
+        }
+
         public function views($view_name, $data = array()){
+            $appName = $_ENV['APP_NAME'] ?? '';
+            if (
+                !is_cli()
+                && !$this->isAjaxRequest()
+                && $appName !== ''
+                && empty($_COOKIE[$appName])
+                && $this->requiresAuthCookie($view_name)
+            ) {
+                $authUrl = rtrim($_ENV['APP_HOST'] ?? '', '/') . '/form/authen/index/' . ($_ENV['APP_ID'] ?? '1');
+                header('Cache-Control: no-store, no-cache, must-revalidate');
+                header('Location: ' . $authUrl, true, 302);
+                exit;
+            }
             echo $this->blade->render($view_name, $data);
         }
 

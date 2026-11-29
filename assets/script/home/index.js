@@ -15,7 +15,6 @@ import {
 } from './data';
 
 $(document).ready(async function (e) {
-    showLoader();
     try {
         const links = await $.getJSON(
             `${process.env.APP_ENV}/assets/files/links.json`,
@@ -33,8 +32,6 @@ $(document).ready(async function (e) {
         console.error(error);
         showErrorMessage(error);
         return;
-    } finally {
-        await showLoader({ show: false });
     }
 });
 

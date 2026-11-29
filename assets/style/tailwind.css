@@ -449,6 +449,15 @@ html.sidebar-collapsed #sidebar:not(.collapsed-hover) .list-disc {
         animation: none;
     }
 
+    html.leaving-app .drawer-side,
+    html.leaving-app #main-contents {
+        view-transition-name: none !important;
+    }
+
+    ::view-transition-old(app-sidebar):only-child {
+        animation: 100ms ease-out both amec-page-out;
+    }
+
     ::view-transition-old(app-main) {
         animation: 140ms ease-out both amec-page-out;
     }

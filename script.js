@@ -41,7 +41,8 @@
 	localStorage.setItem("theme", savedTheme);
 	document.addEventListener("DOMContentLoaded", function () {
 		if (savedTheme === "dark") {
-			document.getElementById("theme").checked = true;
+			const themeToggle = document.getElementById("theme");
+			if (themeToggle) themeToggle.checked = true;
 		}
 	});
 

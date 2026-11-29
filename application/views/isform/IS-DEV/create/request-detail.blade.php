@@ -10,13 +10,15 @@
         <fieldset class="fieldset">
             <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">System Name
             </legend>
-            <ul class="flex flex-wrap gap-5 pt-1">
+            <ul class="flex flex-col gap-5 pt-1">
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="system_name" class="radio radio-primary" checked />
+                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name" checked
+                        value="1" />
                     <span>AS400 Application</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="system_name" class="radio radio-primary" />
+                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name"
+                        value="2" />
                     <span>Windows Application</span>
                 </li>
             </ul>

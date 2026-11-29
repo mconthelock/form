@@ -15,7 +15,7 @@
     <link rel="apple-touch-startup-image" href="{{ base_url() }}assets/images/icon_512.png">
     <title>AMEC Webflow</title>
     <link rel="stylesheet" href="{{ base_url() }}assets/dist/css/tailwind.css?ver={{ $GLOBALS['version'] }}">
-    <script src="{{ base_url() }}script.js?ver={{ $_ENV['VERSION'] }}"></script>
+    <script src="{{ base_url() }}script.js?ver={{ $GLOBALS['version'] }}"></script>
     {{-- CSS สำหรับ QRScanner (@amec/webasset/qrScanner) — component นี้ append overlay เข้า document.body เอง
          และไม่มีการ import CSS ของมันไว้ที่ไหนในโปรเจกต์ ทำให้ <video> ไม่ถูกจัดวางเป็น overlay จริง
          ถ้ามีไฟล์ CSS อย่างเป็นทางการของ package (เช่น @amec/webasset/qrScanner.css) ให้ import แทนอันนี้ --}}

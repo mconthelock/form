@@ -15,7 +15,7 @@
     <link rel="apple-touch-startup-image" href="{{ base_url() }}assets/images/icon_512.png">
     <title>AMEC Webflow</title>
     <link rel="stylesheet" href="{{ base_url() }}assets/dist/css/tailwind.css?ver={{ $GLOBALS['version'] }}">
-    <script src="{{ base_url() }}script.js?ver={{ $_ENV['VERSION'] }}"></script>
+    <script src="{{ base_url() }}script.js?ver={{ $GLOBALS['version'] }}"></script>
 </head>
 
 <body class="flex flex-col min-h-screen">

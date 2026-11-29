@@ -68,7 +68,7 @@
 @endsection
 
 @section('scripts')
-    <script src="{{ $_ENV['APP_JS'] }}/home.js?ver={{ $_ENV['VERSION'] }}"></script>
+    <script src="{{ $_ENV['APP_JS'] }}/home.js?ver={{ $GLOBALS['version'] }}"></script>
 @endsection
 
 @section('styles')

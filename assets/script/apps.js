@@ -79,3 +79,46 @@ $(document).on('click', '#sidebarToggle', function () {
         );
     }, 0);
 });
+
+document.addEventListener(
+    'click',
+    (event) => {
+        if (event.target?.closest?.('.logout, #delete-cookie')) {
+            document.documentElement.classList.add('leaving-app');
+        }
+    },
+    true,
+);
+
+window.addEventListener('pageswap', (event) => {
+    if (!event.viewTransition) return;
+    if (document.documentElement.classList.contains('leaving-app')) {
+        event.viewTransition.skipTransition();
+        return;
+    }
+    const destUrl = event.activation?.entry?.url || '';
+    const appBase = (
+        document.querySelector('meta[name="base_url"]')?.content || ''
+    ).replace(/\/+$/, '');
+    if (!destUrl || !appBase) return;
+    try {
+        const dest = new URL(destUrl);
+        const base = new URL(appBase);
+        const destPath = dest.pathname.replace(/\/+$/, '');
+        const basePath = base.pathname.replace(/\/+$/, '');
+        const outsideApp =
+            dest.origin !== base.origin ||
+            (destPath !== basePath && !destPath.startsWith(`${basePath}/`));
+        const nonShellRoute =
+            destPath === basePath ||
+            destPath === `${basePath}/authen` ||
+            destPath.startsWith(`${basePath}/authen/`) ||
+            destPath === `${basePath}/phone` ||
+            destPath.startsWith(`${basePath}/phone/`);
+        if (outsideApp || nonShellRoute) {
+            event.viewTransition.skipTransition();
+        }
+    } catch {
+        // Ignore malformed URLs
+    }
+});

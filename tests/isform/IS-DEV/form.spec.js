@@ -27,6 +27,48 @@ const MOCK_USERS = {
         SPOSCODE: '50',
         CSTATUS: '1',
     },
+    11001: {
+        SEMPNO: '11001',
+        SNAME: 'MR. SEM ONE',
+        STNAME: 'นาย เซม หนึ่ง',
+        SDIV: 'INFORMATION SYSTEM DIV.',
+        SDIVCODE: '050101',
+        SDEPT: 'IS DEVELOPMENT DEPT.',
+        SDEPCODE: '050601',
+        SSEC: 'WEB SYSTEM SEC.',
+        SSECCODE: '050604',
+        SPOSCODE: '30',
+        SPOSITION: 'Section Manager',
+        CSTATUS: '1',
+    },
+    11002: {
+        SEMPNO: '11002',
+        SNAME: 'MS. SEM TWO',
+        STNAME: 'นางสาว เซม สอง',
+        SDIV: 'INFORMATION SYSTEM DIV.',
+        SDIVCODE: '050101',
+        SDEPT: 'IS DEVELOPMENT DEPT.',
+        SDEPCODE: '050601',
+        SSEC: 'INFRASTRUCTURE SEC.',
+        SSECCODE: '050605',
+        SPOSCODE: '30',
+        SPOSITION: 'Section Manager',
+        CSTATUS: '1',
+    },
+    11003: {
+        SEMPNO: '11003',
+        SNAME: 'MR. DEPT MANAGER',
+        STNAME: 'นาย ดีพาร์ท เมเนเจอร์',
+        SDIV: 'INFORMATION SYSTEM DIV.',
+        SDIVCODE: '050101',
+        SDEPT: 'IS DEVELOPMENT DEPT.',
+        SDEPCODE: '050601',
+        SSEC: '',
+        SSECCODE: '',
+        SPOSCODE: '20',
+        SPOSITION: 'Department Manager',
+        CSTATUS: '1',
+    },
 };
 
 const MOCK_IMAGE =
@@ -472,6 +514,36 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             );
         });
 
+        test('show() should display Request Type from JOBTYPE even when category differs', async ({
+            page,
+        }) => {
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        JOBTYPE: 2,
+                        category: {
+                            CATEGORY_ID: 2,
+                            CATEGORY_NAME: 'Web Application',
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=24008`,
+            );
+
+            await expect(
+                page.locator('.map-data[data-key="CATEGORY_NAME"]'),
+            ).toHaveText('Modify Program');
+        });
+
         test('show() action should render show view with OBJECTIVE == 8 (Other Objective)', async ({
             page,
         }) => {
@@ -596,6 +668,383 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             expect(response.status()).toBe(200);
             expect(updateBody).toContain('name="STATUS"\r\n\r\n0');
             expect(updateBody).toContain('name="NRUNNO"\r\n\r\n101');
+        });
+
+        test('show() with EMPNO == approver and CEXTDATA == 03 allows changing CEXTDATA 01 approver to pos 30 in dept 050601', async ({
+            page,
+        }) => {
+            let updateFlowPayload = null;
+            let searchUserPayload = null;
+
+            await page.route('**/users/search/**', async (route) => {
+                searchUserPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        MOCK_USERS['11002'],
+                        MOCK_USERS['11001'],
+                        MOCK_USERS['24008'], // SPOSCODE 40 - must be filtered out
+                        {
+                            ...MOCK_USERS['12069'],
+                            SPOSCODE: '30', // Wrong SDEPCODE - must be filtered out
+                        },
+                    ]),
+                });
+            });
+
+            await page.route('**/rep/getRep', async (route) => {
+                const body = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(body?.VEMPNO || '11002'),
+                });
+            });
+
+            await page.route('**/flow/updateFlow', async (route) => {
+                updateFlowPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(true),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        STATUS: '1',
+                        INPUTBY: '24008',
+                        REQBY: '24008',
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '24008',
+                            VINPUTER: '24008',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '--',
+                                    CSTEPNEXTNO: '02',
+                                    CSTEPST: '5',
+                                    CEXTDATA: null,
+                                    VAPVNO: '24008',
+                                    VREPNO: '24008',
+                                    steps: { VNAME: 'Requester' },
+                                },
+                                {
+                                    CSTEPNO: '02',
+                                    CSTEPNEXTNO: '03',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '03',
+                                    VAPVNO: '11003',
+                                    VREPNO: '11003',
+                                    steps: { VNAME: 'IS Dept. Manager' },
+                                },
+                                {
+                                    CSTEPNO: '03',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '2',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11003`,
+            );
+
+            await expect(page.locator('#step01-approver-section')).toBeVisible();
+            const options = page.locator('#step01-approver-select option');
+            await expect(options).toHaveCount(3); // Placeholder + 11001 + 11002
+            await expect(page.locator('#step01-approver-current')).toContainText(
+                '11001 - MR. SEM ONE',
+            );
+
+            // Verify searchUser query parameters & filtered select options
+            expect(searchUserPayload).toEqual({
+                SDEPCODE: '050601',
+                SPOSCODE: '30',
+                CSTATUS: '1',
+            });
+
+            await expect(page.locator('#step01-approver-select')).toHaveValue('11001');
+
+            // Change step 01 approver to 11002
+            await page.locator('#step01-approver-select').selectOption('11002');
+            const updatePromise = page.waitForResponse('**/flow/updateFlow');
+            await page.locator('#btn-change-step01-approver').click();
+            await updatePromise;
+
+            expect(updateFlowPayload).toEqual({
+                condition: {
+                    NFRMNO: 13,
+                    VORGNO: '050601',
+                    CYEAR: '25',
+                    CYEAR2: CURRENT_YEAR,
+                    NRUNNO: 101,
+                    CEXTDATA: '01',
+                },
+                VAPVNO: '11002',
+                VREPNO: '11002',
+            });
+
+            await expect(page.locator('#step01-approver-current')).toContainText(
+                '11002 - MS. SEM TWO',
+            );
+            await expect(page.locator('#form-flow-table tbody')).toContainText('11002');
+        });
+
+        test('show() hides change step 01 approver section when EMPNO is not approver or CEXTDATA != 03', async ({
+            page,
+        }) => {
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        STATUS: '1',
+                        INPUTBY: '24008',
+                        REQBY: '24008',
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '24008',
+                            VINPUTER: '24008',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '02',
+                                    CSTEPNEXTNO: '03',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '02',
+                                    VAPVNO: '11003',
+                                    VREPNO: '11003',
+                                    steps: { VNAME: 'Reviewer' },
+                                },
+                                {
+                                    CSTEPNO: '03',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '2',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            // Case 1: Active step has CEXTDATA = 02 (even though EMPNO matches approver)
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11003`,
+            );
+            await expect(page.locator('#form-data')).toBeVisible();
+            await expect(page.locator('#step01-approver-section')).toBeHidden();
+
+            // Case 2: EMPNO is not the active approver
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=24008`,
+            );
+            await expect(page.locator('#form-data')).toBeVisible();
+            await expect(page.locator('#step01-approver-section')).toBeHidden();
+        });
+
+        test('show() with EMPNO == approver and CEXTDATA == 01 allows assigning & deleting IS-Developer PIC with schedule', async ({
+            page,
+        }) => {
+            let addPayload = null;
+            let deletePayload = null;
+            let doactionCalled = false;
+
+            await page.route('**/users/search/**', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        MOCK_USERS['24008'],
+                        MOCK_USERS['11001'],
+                        MOCK_USERS['12069'], // Wrong SDEPCODE - filtered out
+                    ]),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/assignment/add', async (route) => {
+                addPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        ...addPayload,
+                        info: MOCK_USERS[addPayload.DEV_PIC],
+                    }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/assignment/delete', async (route) => {
+                deletePayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        message: 'Developer deleted successfully',
+                    }),
+                });
+            });
+
+            await page.route('**/flow/doaction', async (route) => {
+                doactionCalled = true;
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        STATUS: '1',
+                        INPUTBY: '24008',
+                        REQBY: '24008',
+                        developers: [],
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '24008',
+                            VINPUTER: '24008',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '--',
+                                    CSTEPNEXTNO: '03',
+                                    CSTEPST: '5',
+                                    CEXTDATA: null,
+                                    VAPVNO: '24008',
+                                    VREPNO: '24008',
+                                    steps: { VNAME: 'Requester' },
+                                },
+                                {
+                                    CSTEPNO: '03',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11001`,
+            );
+
+            await expect(page.locator('#step01-approver-section')).toBeHidden();
+            await expect(page.locator('#step01-developer-section')).toBeVisible();
+            await expect(page.locator('#step01-dev-form')).toBeVisible();
+            await expect(page.locator('#dev-pic-select option')).toHaveCount(3); // Placeholder + 24008 + 11001
+
+            // Clicking Approve without any developer should block doaction
+            await page.locator('#form-approve').click();
+            expect(doactionCalled).toBe(false);
+
+            // Add an IS-Developer PIC with schedule
+            await page.locator('#dev-pic-select').selectOption('24008');
+            await page.locator('#dev-title-input').fill('Develop Backend API & UI');
+            await page.locator('#dev-plantime-input').fill('24');
+            await page.locator('#dev-planstart-input').fill('2026-12-01');
+            await page.locator('#dev-planend-input').fill('2026-12-05');
+
+            const addPromise = page.waitForResponse('**/form/is/is-dev/assignment/add');
+            await page.locator('#btn-add-developer').click();
+            await addPromise;
+
+            expect(addPayload).toEqual({
+                NFRMNO: 13,
+                VORGNO: '050601',
+                CYEAR: '25',
+                CYEAR2: CURRENT_YEAR,
+                NRUNNO: 101,
+                DEV_SEQ: 1,
+                DEV_PIC: '24008',
+                DEV_TITLE: 'Develop Backend API & UI',
+                DEV_PLANTIME: 24,
+                DEV_PLANSTART: '2026-12-01',
+                DEV_PLANEND: '2026-12-05',
+            });
+
+            await expect(page.locator('#step01-dev-count')).toHaveText('1 คน');
+            await expect(page.locator('#table-dev-assignment tbody tr')).toHaveCount(1);
+            await expect(page.locator('#table-dev-assignment tbody')).toContainText('24008');
+            await expect(page.locator('#table-dev-assignment tbody')).toContainText('Develop Backend API & UI');
+
+            // Delete the assigned developer
+            const deletePromise = page.waitForResponse('**/form/is/is-dev/assignment/delete');
+            await page.locator('.btn-delete-developer').first().click();
+            await deletePromise;
+
+            expect(deletePayload).toEqual({
+                NFRMNO: 13,
+                VORGNO: '050601',
+                CYEAR: '25',
+                CYEAR2: CURRENT_YEAR,
+                NRUNNO: 101,
+                DEV_SEQ: 1,
+            });
+            await expect(page.locator('#step01-dev-count')).toHaveText('0 คน');
         });
     });
 });

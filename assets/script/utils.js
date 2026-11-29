@@ -55,7 +55,8 @@ const initFromCache = async (opt) => {
     if (!cookie) {
         const lastEmpno = localStorage.getItem('amecUserLogin');
         await clearCachedAuth(lastEmpno ? `${APP_ID}-${lastEmpno}` : null);
-        window.location.href = `${root}/form/authen/index/${APP_ID}`;
+        document.documentElement.classList.add('leaving-app');
+        window.location.replace(`${root}/form/authen/index/${APP_ID}`);
         return false;
     }
 
@@ -98,7 +99,9 @@ const initFromCache = async (opt) => {
         await setSidebarMenu(menu, info, opt.lang || 'en');
         saveSidebarSnapshot();
     }
-    showbgLoader({ show: false });
+    if ($('#bgpreload').length) {
+        showbgLoader({ show: false });
+    }
 
     const pin = localStorage.getItem('pin');
     if (pin === undefined || pin === null) {
@@ -126,6 +129,7 @@ const initFromCache = async (opt) => {
         window.__APP_SESSION_WATCHER__ = setInterval(async () => {
             const ck = await getCookie(APP_NAME);
             if (!ck) {
+                document.documentElement.classList.add('leaving-app');
                 await clearCachedAuth(indexedDBID);
                 window.location.reload();
                 return;
