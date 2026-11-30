@@ -2,10 +2,16 @@
 <div class="px-3 py-2.5 bg-base-100 border-b border-base-200 flex items-center gap-2 shrink-0" id="flow-toolbar">
     <label class="input input-sm h-9 flex-1 flex items-center gap-2 px-2.5">
         <i class="fi fi-rr-search text-sm wf-mute"></i>
-        <input type="search" id="flow-search" class="grow text-sm"
-            placeholder="Filter step, position, org, or approver..." autocomplete="off" />
+        <input type="search" id="flow-search" class="grow text-sm" placeholder="Filter step, position, org, or approver..."
+            autocomplete="off" />
     </label>
     <span class="text-xs font-mono wf-mute shrink-0" id="flow-filter-status"></span>
+</div>
+
+{{-- Loading State --}}
+<div class="flex justify-center items-center p-3.5 bg-base-100 border-b border-base-200 text-sm wf-mute"
+    id="flow-loading-state">
+    <span class="loading loading-spinner loading-xl"></span>
 </div>
 
 {{-- Scrollable Compact Approval Sequence --}}
@@ -84,7 +90,8 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Approver Type">
                     <label
                         class="flow-ctype-option flex items-center gap-2 px-3 py-2.5 border border-base-300 bg-base-100 cursor-pointer text-sm font-semibold">
-                        <input type="radio" name="fm-ctype" value="1" class="radio radio-primary radio-sm" checked />
+                        <input type="radio" name="fm-ctype" value="1" class="radio radio-primary radio-sm"
+                            checked />
                         <span class="leading-tight">
                             <span class="block">Refer Requester</span>
                             <span class="text-xs font-normal wf-mute">By Position</span>
@@ -142,12 +149,13 @@
                     <span class="block text-sm uppercase font-bold wf-mute">Approve Type (CAPVTYPE)</span>
                     <div class="flex flex-col gap-2 text-sm">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" name="fm-apvtype" value="1" class="radio radio-primary radio-sm"
-                                checked />
+                            <input type="radio" name="fm-apvtype" value="1"
+                                class="radio radio-primary radio-sm" checked />
                             <span>Single Approver (1)</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" name="fm-apvtype" value="3" class="radio radio-primary radio-sm" />
+                            <input type="radio" name="fm-apvtype" value="3"
+                                class="radio radio-primary radio-sm" />
                             <span>Multiple Approver (3)</span>
                         </label>
                     </div>
@@ -223,8 +231,8 @@
         </div>
 
         <div class="px-5 py-3 bg-base-200 border-t border-base-300 flex items-center justify-end gap-2">
-            <button type="button" class="btn btn-sm btn-outline border-base-300 bg-base-100" id="cancel-delete-modal"
-                autofocus>
+            <button type="button" class="btn btn-sm btn-outline border-base-300 bg-base-100"
+                id="cancel-delete-modal" autofocus>
                 Cancel
             </button>
             <button type="button" class="btn btn-sm btn-error" id="confirm-delete-flow">

@@ -142,8 +142,8 @@ export async function updateFlowMaster(data) {
 export async function deleteFlowMaster(data) {
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${process.env.APP_API}/flowmst/delete`,
-            type: 'post',
+            url: `${process.env.APP_API}/flowmst/delete/${data.NFRMNO}/${data.VORGNO}/${data.CYEAR}/${data.CSTEPNO}`,
+            type: 'delete',
             dataType: 'json',
             data: data,
             success: function (res) {

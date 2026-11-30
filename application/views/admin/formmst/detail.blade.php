@@ -14,7 +14,7 @@
                         FORM CONFIGURATION
                     </span>
                 </div>
-                <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-primary line-clamp-1" id="page-title">
+                <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-primary line-clamp-1 uppercase" id="page-title">
                     Form Master Management
                 </h1>
                 <p class="text-base wf-mute leading-relaxed" id="page-description">

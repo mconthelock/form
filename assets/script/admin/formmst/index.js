@@ -1,5 +1,7 @@
 import 'select2/dist/css/select2.min.css';
 import select2 from 'select2';
+import ExcelJS from 'exceljs';
+import dayjs from 'dayjs';
 import { showLoader } from '@amec/webasset/preloader';
 import { showErrorMessage, showConfirm } from '@amec/webasset/utils';
 import { setSelect2 } from '@amec/webasset/select2';
@@ -35,16 +37,26 @@ async function populateFilters(data, dept) {
     });
 }
 
+function escapeRegex(value) {
+    return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function bindEvents() {
     $('#table-search').on('input', function () {
         table.search($(this).val()).draw();
     });
 
     $('#table-owner-filter').on('change', function () {
-        table
-            .column(0)
-            .search('^' + $(this).val() + '$', true, false)
-            .draw();
+        if (!table) return;
+        const val = $(this).val() || '';
+        if (val === '') {
+            table.column(0).search('').draw();
+        } else {
+            table
+                .column(0)
+                .search(`^${escapeRegex(val)}$`, true, false)
+                .draw();
+        }
     });
 
     $('#reset-filter').on('click', function () {
@@ -55,6 +67,75 @@ function bindEvents() {
         table.columns().search('');
         table.page('first').draw('full-reset');
     });
+
+    $('#export').on('click', exportFormMaster);
+}
+
+async function exportFormMaster() {
+    if (!table) return;
+    const rows = table.rows({ search: 'applied' }).data().toArray();
+    if (!rows.length) {
+        showErrorMessage('No data available to export');
+        return;
+    }
+
+    try {
+        await showLoader();
+        const workbook = new ExcelJS.Workbook();
+        const sheet = workbook.addWorksheet('Form Master');
+
+        sheet.columns = [
+            { header: 'DEPT.', key: 'dept', width: 12 },
+            { header: 'NNO', key: 'nno', width: 10 },
+            { header: 'VORGNO', key: 'vorgno', width: 12 },
+            { header: 'CYEAR', key: 'cyear', width: 10 },
+            { header: 'VANAME', key: 'vaname', width: 18 },
+            { header: 'Form Name', key: 'vname', width: 36 },
+            { header: 'Description', key: 'vdesc', width: 42 },
+            { header: 'Group', key: 'group', width: 14 },
+            { header: 'Status', key: 'status', width: 12 },
+        ];
+
+        const headerRow = sheet.getRow(1);
+        headerRow.font = { bold: true };
+        headerRow.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FFE2E8F0' },
+        };
+
+        rows.forEach((row) => {
+            sheet.addRow({
+                dept: row.deptname ? row.deptname.code.toUpperCase() : '-',
+                nno: row.NNO ?? '',
+                vorgno: row.VORGNO ?? '',
+                cyear: row.CYEAR ?? '',
+                vaname: row.VANAME ?? '',
+                vname: row.VNAME ?? '',
+                vdesc: row.VDESC ?? '',
+                group: row.formmstGroup == null ? 'General' : '',
+                status: row.CSTATUS === '1' ? 'Active' : 'Inactive',
+            });
+        });
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `form-master-${dayjs().format('YYYYMMDD')}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error(error);
+        showErrorMessage('Error exporting data');
+    } finally {
+        await showLoader({ show: false });
+    }
 }
 
 async function reloadTable() {

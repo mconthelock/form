@@ -330,6 +330,7 @@ export function resolveApproverSummary(fs) {
 // ============================================================================
 
 export function renderFlowList() {
+    $('#flow-loading-state').addClass('hidden');
     const listEl = $('#flow-list-row');
     const total = flowState.sortFlow.length;
     $('#flow-step-count').text(total);
@@ -529,10 +530,10 @@ function animateFlip(elements, beforeRects, scrollDeltaY = 0) {
         const after = el.getBoundingClientRect();
         const dy = before.top - after.top + scrollDeltaY;
         if (Math.abs(dy) < 0.5) continue;
-        el.animate(
-            [{ translate: `0 ${dy}px` }, { translate: '0 0' }],
-            { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        );
+        el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], {
+            duration: 180,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        });
     }
 }
 
@@ -540,9 +541,7 @@ function syncOrderFromDom() {
     const items = Array.from(
         document.querySelectorAll('#flow-list-row > .flow-step-item'),
     );
-    const byCode = new Map(
-        flowState.sortFlow.map((s) => [getStepCode(s), s]),
-    );
+    const byCode = new Map(flowState.sortFlow.map((s) => [getStepCode(s), s]));
     flowState.sortFlow = items
         .map((el) => byCode.get(el.dataset.stepno))
         .filter(Boolean);
