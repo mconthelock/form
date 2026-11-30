@@ -6,7 +6,7 @@
     </div>
 </header>
 <div class="bg-white p-5 flex flex-col gap-5">
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <fieldset class="fieldset">
             <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">Request Type
             </legend>
@@ -22,6 +22,21 @@
             <div class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-10 text-base text-gray-800 map-data"
                 data-key="SYSTEMNAME" data-group="">
                 <div class="skeleton h-6 w-72"></div>
+            </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">Concerned System
+            </legend>
+            <div class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-10 text-base text-gray-800 flex gap-5">
+                <div class="flex gap-2">
+                    <i class="fi fi-rr-checkbox text-xl"></i>
+                    <span>AS400</span>
+                </div>
+                <div class="flex gap-2">
+                    <i class="fi fi-rr-square text-xl"></i>
+                    <span>Windows Application</span>
+                </div>
             </div>
         </fieldset>
     </div>

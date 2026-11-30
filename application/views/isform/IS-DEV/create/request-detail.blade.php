@@ -12,13 +12,13 @@
             </legend>
             <ul class="flex flex-col gap-5 pt-1">
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name" checked
-                        value="1" />
+                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name"
+                        value="1" id="system_name_as400" />
                     <span>AS400 Application</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
                     <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name"
-                        value="2" />
+                        value="2" id="system_name_windows" />
                     <span>Windows Application</span>
                 </li>
             </ul>
@@ -96,6 +96,12 @@
         </p>
         <div class="flex flex-col gap-2 items-center file-input-wrap">
             <input type="file" class="file-input w-full attachments border-gray-300 text-sm" name="attachments[]" />
+        </div>
+        <div class="bg-gray-50 border border-gray-300 px-3 py-2.5 min-h-12 text-base text-gray-800 hidden"
+            id="attachment-list">
+            <ul class="flex flex-col gap-1.5">
+                <li class="text-sm text-gray-400">ไม่มีเอกสารแนบ</li>
+            </ul>
         </div>
     </fieldset>
 </div>

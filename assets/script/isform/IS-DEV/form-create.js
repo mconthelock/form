@@ -35,6 +35,7 @@ import {
     collectInvestmentData,
     loadDevices,
 } from './investment.js';
+import { renderAttachments } from './form-view.js';
 select2();
 
 const DEFAULT_FORM_MST = {
@@ -56,7 +57,6 @@ export function initDevCreateForm(options = {}) {
     $(document).ready(async function () {
         const mode = $('#MODE').val();
         const nrunno = intVal($('#NRUNNO').val());
-
         await formHeader({
             CST: '0',
             formmst: defaultFormMst,
@@ -371,6 +371,9 @@ async function initEditForm() {
         .val(res.PURPOSE ?? '')
         .trigger('keyup');
 
+    $('#system_name_as400').prop('checked', res.AS400 == '1');
+    $('#system_name_windows').prop('checked', res.WINDOWS == '1');
+
     if (res.OBJECTIVE !== undefined && res.OBJECTIVE !== null) {
         $('#req-objective').val(String(res.OBJECTIVE)).trigger('change');
         if (String(res.OBJECTIVE) === '8') {
@@ -402,6 +405,11 @@ async function initEditForm() {
         .val(res.EXPECTED_WORKFLOW ?? '')
         .trigger('keyup');
 
+    renderAttachments(res.files || []);
+    if (res.files && res.files.length > 0) {
+        $('#attachment-list').removeClass('hidden');
+    }
+
     // Benefit Table
     fillBenefitTable(res.benefit || res.benefits || []);
 
@@ -428,7 +436,7 @@ async function initEditForm() {
 //Save Draft Form
 async function handleSaveDraft() {
     $('#STATUS').val('0');
-    const formdata = await formData();
+    const formdata = await formData(true);
     if ($('#MODE').val() == '2' || intVal($('#NRUNNO').val()) > 0) {
         await updateFormIsDev(formdata);
     } else {
@@ -554,7 +562,10 @@ async function verifyROI(form) {
     return true;
 }
 
-async function formData() {
+async function formData(draft = false) {
+    const requestor = $('#form-header-req-no').val() || $('#EMPNO').val();
+    const remark = ($('#form-header-remark-input').val() || '').trim();
+
     const formData = new FormData();
     $('#form-is-dev')
         .find('input, textarea, select')
@@ -579,10 +590,9 @@ async function formData() {
         formData.append('NRUNNO', $('#NRUNNO').val());
     }
     formData.append('JOBTYPE', $('.request-type:checked').val());
-    const requestor = $('#form-header-req-no').val() || $('#EMPNO').val();
     formData.append('REQBY', requestor);
-    const remark = ($('#form-header-remark-input').val() || '').trim();
     if (remark) formData.append('VREMARK', remark);
+    if (draft) formData.append('DRAFT', '1');
     const user = await displayEmpInfo(requestor);
     const org =
         user.SSECCODE != '00'
@@ -593,7 +603,16 @@ async function formData() {
     formData.append('REQ_ORG', org);
     formData.append('REQ_PIC', requestor);
     formData.append('REQ_DATE', dayjs().format('YYYY-MM-DD'));
-    formData.append('SYSTEM_TYPE', $('.system_name:checked').val());
+    formData.append(
+        'SYSTEM_TYPE',
+        $('#system_name_as400').is(':checked') ? '1' : '2',
+    );
+    if ($('#system_name_as400').is(':checked')) {
+        formData.append('AS400', '1');
+    }
+    if ($('#system_name_windows').is(':checked')) {
+        formData.append('WINDOWS', '1');
+    }
     if (intVal($('.total-benefit').val()) > 0) collectBenefitData(formData);
     if (intVal($('.total-labor').val()) > 0) collectLaborData(formData);
     if (intVal($('#total-investment-cost').val()) > 0)

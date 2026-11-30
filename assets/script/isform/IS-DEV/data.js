@@ -191,7 +191,7 @@ export function collectBenefitData(formData) {
         if (intVal($row.find('.subtotal-cost').val()) <= 0) return;
 
         const benefitId = $row.data('benefit-id') ?? $row.index();
-        formData.append(`benefit[${i}][BENEFIT]`, benefitId);
+        formData.append(`benefit[${i}][BENEFIT_TYPE]`, benefitId);
         formData.append(
             `benefit[${i}][BENEFIT_CURRENT]`,
             intVal($row.find('.present-cost').val()) || 0,

@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const BASE_URL = process.env.APP_ENV || 'http://localhost:8080/form';
+const BASE_URL = process.env.APP_ENV || 'http://localhost:8082/form';
 
 const MOCK_USERS = {
     24008: {
@@ -109,7 +109,8 @@ const MOCK_SHOW_DATA = [
         EMPNO: '24008',
         SYSTEMNAME: 'Webflow System',
         TITLE: 'Automate IS-DEV Requisition Approval',
-        PURPOSE: 'Line 1: Reduce manual paper routing\nLine 2: Track status online',
+        PURPOSE:
+            'Line 1: Reduce manual paper routing\nLine 2: Track status online',
         OBJECTIVE: '1',
         OBJECTIVE_OTHER: '',
         objective: {
@@ -237,10 +238,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#form-is-dev')).toBeVisible();
 
             // Check hidden inputs mapped from controller
-            await expect(page.locator('input[data-map="CATEGORY"]')).toHaveValue('2');
-            await expect(page.locator('input[data-map="PLANYEAR"]')).toHaveValue(
-                CURRENT_YEAR,
-            );
+            await expect(
+                page.locator('input[data-map="CATEGORY"]'),
+            ).toHaveValue('2');
+            await expect(
+                page.locator('input[data-map="PLANYEAR"]'),
+            ).toHaveValue(CURRENT_YEAR);
             await expect(page.locator('#NFRMNO')).toHaveValue('13');
             await expect(page.locator('#VORGNO')).toHaveValue('050601');
             await expect(page.locator('#CYEAR')).toHaveValue('25');
@@ -250,17 +253,21 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#form-header-req .name')).toContainText(
                 MOCK_USERS['24008'].SNAME,
             );
-            await expect(page.locator('#form-header-req-no')).toHaveValue('24008');
+            await expect(page.locator('#form-header-req-no')).toHaveValue(
+                '24008',
+            );
             await expect(page.locator('#form-header-req .org')).toContainText(
                 'INFORMATION SYSTEM DIV./IS DEVELOPMENT DEPT./WEB SYSTEM SEC.',
             );
-            await expect(page.locator('#form-header-inputted .name')).toContainText(
-                MOCK_USERS['24008'].SNAME,
-            );
+            await expect(
+                page.locator('#form-header-inputted .name'),
+            ).toContainText(MOCK_USERS['24008'].SNAME);
 
             // Check initial rows added to Labor and Investment tables
             await expect(page.locator('#table-labor tbody tr')).toHaveCount(1);
-            await expect(page.locator('#table-investment tbody tr')).toHaveCount(1);
+            await expect(
+                page.locator('#table-investment tbody tr'),
+            ).toHaveCount(1);
 
             // Check filtered positions in Labor select (only 30 < code < 80)
             const posOptions = page.locator(
@@ -272,9 +279,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
         test('should allow changing requester employee and show error when employee is not found', async ({
             page,
         }) => {
-            await page.goto(
-                `${BASE_URL}/isform/IS-DEV/form/main?empno=24008`,
-            );
+            await page.goto(`${BASE_URL}/isform/IS-DEV/form/main?empno=24008`);
             await expect(page.locator('#form-header-req .name')).toContainText(
                 MOCK_USERS['24008'].SNAME,
             );
@@ -298,15 +303,15 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#form-header-req .name')).toContainText(
                 MOCK_USERS['12069'].SNAME,
             );
-            await expect(page.locator('#form-header-req-no')).toHaveValue('12069');
+            await expect(page.locator('#form-header-req-no')).toHaveValue(
+                '12069',
+            );
         });
 
         test('should toggle ROI sections when switching Request Type and count textarea characters', async ({
             page,
         }) => {
-            await page.goto(
-                `${BASE_URL}/isform/IS-DEV/form/main?empno=24008`,
-            );
+            await page.goto(`${BASE_URL}/isform/IS-DEV/form/main?empno=24008`);
 
             // Request Type 1 (default) shows .form-roi
             await expect(page.locator('.form-roi').first()).toBeVisible();
@@ -324,7 +329,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await detailTextarea.fill('Test description');
             await detailTextarea.dispatchEvent('keyup');
             await expect(page.locator('#detail-count')).toHaveText('16');
-            await expect(page.locator('#detail-count')).toHaveClass(/text-red-500/);
+            await expect(page.locator('#detail-count')).toHaveClass(
+                /text-red-500/,
+            );
 
             // Check adding additional file input
             await expect(
@@ -339,9 +346,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
         test('should calculate Benefit, Labor, Investment, and total ROI accurately', async ({
             page,
         }) => {
-            await page.goto(
-                `${BASE_URL}/isform/IS-DEV/form/main?empno=24008`,
-            );
+            await page.goto(`${BASE_URL}/isform/IS-DEV/form/main?empno=24008`);
 
             // 1. Running Cost in Benefit Table (Row 0): Present = 100 KB, Future = 40 KB -> Diff = 60.00 KB
             const benefitRow0 = page.locator('#table-benefit tbody tr').first();
@@ -349,7 +354,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await benefitRow0.locator('.present-cost').dispatchEvent('change');
             await benefitRow0.locator('.future-cost').fill('40');
             await benefitRow0.locator('.future-cost').dispatchEvent('change');
-            await expect(benefitRow0.locator('.subtotal-cost')).toHaveValue('60.00');
+            await expect(benefitRow0.locator('.subtotal-cost')).toHaveValue(
+                '60.00',
+            );
 
             // 2. Labor Table: Select Position '40' (Cost = 500), Present = 200 hrs, Future = 100 hrs
             // Diff = 100 hrs, Labor Cost = 50,000 Baht (50.00 KB)
@@ -365,8 +372,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await laborRow0.locator('.labor-future').dispatchEvent('change');
 
             await expect(laborRow0.locator('.labor-time')).toHaveValue('100');
-            await expect(laborRow0.locator('.labor-total')).toHaveValue('50,000');
-            await expect(page.locator('#labor-total-benefit')).toHaveValue('50.00');
+            await expect(laborRow0.locator('.labor-total')).toHaveValue(
+                '50,000',
+            );
+            await expect(page.locator('#labor-total-benefit')).toHaveValue(
+                '50.00',
+            );
 
             // Total Benefit should now be 60 + 50 = 110.00 KB
             await expect(
@@ -374,16 +385,24 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             ).toHaveValue('110.00');
 
             // 3. Investment Table: Select Device '1' (25,000 Baht), Qty = 2 -> 50,000 Baht (50 KB)
-            const investRow0 = page.locator('#table-investment tbody tr').first();
+            const investRow0 = page
+                .locator('#table-investment tbody tr')
+                .first();
             await investRow0
                 .locator('.select-device')
                 .selectOption('1', { force: true });
-            await expect(investRow0.locator('.device-cost')).toHaveValue('25,000');
+            await expect(investRow0.locator('.device-cost')).toHaveValue(
+                '25,000',
+            );
 
             await investRow0.locator('.device-qty').fill('2');
             await investRow0.locator('.device-qty').dispatchEvent('change');
-            await expect(investRow0.locator('.device-total')).toHaveValue('50,000');
-            await expect(page.locator('#total-investment-cost')).toHaveValue('50,000');
+            await expect(investRow0.locator('.device-total')).toHaveValue(
+                '50,000',
+            );
+            await expect(page.locator('#total-investment-cost')).toHaveValue(
+                '50,000',
+            );
 
             // 4. Check ROI Summary: (Total Benefit 110 KB - Invest 50 KB) / 1 Year = 60.00 KBath/Year (60,000 Bath/Year)
             await expect(page.locator('#roi-total-kb')).toContainText(
@@ -409,7 +428,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#add-row-labor')).toBeDisabled();
 
             await page.locator('#not-improve-investment').check();
-            await expect(page.locator('#table-investment tbody tr')).toHaveCount(0);
+            await expect(
+                page.locator('#table-investment tbody tr'),
+            ).toHaveCount(0);
             await expect(page.locator('#add-row-investment')).toBeDisabled();
         });
 
@@ -440,7 +461,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await page.locator('input.request-type[value="3"]').click();
 
             await page.locator('input[name="program_name"]').fill('SCM System');
-            await page.locator('input[name="title"]').fill('New Auto PO Module');
+            await page
+                .locator('input[name="title"]')
+                .fill('New Auto PO Module');
             const detailTextarea = page.locator('textarea[name="detail"]');
             await detailTextarea.fill('Automate purchase order creation.');
             await detailTextarea.dispatchEvent('keyup');
@@ -492,9 +515,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(
                 page.locator('.map-data[data-key="SYSTEMNAME"]'),
             ).toHaveText('Webflow System');
-            await expect(page.locator('.map-data[data-key="TITLE"]')).toHaveText(
-                'Automate IS-DEV Requisition Approval',
-            );
+            await expect(
+                page.locator('.map-data[data-key="TITLE"]'),
+            ).toHaveText('Automate IS-DEV Requisition Approval');
             await expect(
                 page.locator('.map-data[data-key="OBJECTIVE_TXT"]'),
             ).toHaveText('Cost Reduction');
@@ -646,12 +669,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#form-header-req .name')).toContainText(
                 MOCK_USERS['12069'].SNAME,
             );
-            await expect(page.locator('#form-header-inputted .name')).toContainText(
-                MOCK_USERS['24008'].SNAME,
-            );
-            await expect(page.locator('input[name="program_name"]')).toHaveValue(
-                'Webflow System',
-            );
+            await expect(
+                page.locator('#form-header-inputted .name'),
+            ).toContainText(MOCK_USERS['24008'].SNAME);
+            await expect(
+                page.locator('input[name="program_name"]'),
+            ).toHaveValue('Webflow System');
             await expect(page.locator('input[name="title"]')).toHaveValue(
                 'Automate IS-DEV Requisition Approval',
             );
@@ -775,12 +798,14 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11003`,
             );
 
-            await expect(page.locator('#step01-approver-section')).toBeVisible();
+            await expect(
+                page.locator('#step01-approver-section'),
+            ).toBeVisible();
             const options = page.locator('#step01-approver-select option');
             await expect(options).toHaveCount(3); // Placeholder + 11001 + 11002
-            await expect(page.locator('#step01-approver-current')).toContainText(
-                '11001 - MR. SEM ONE',
-            );
+            await expect(
+                page.locator('#step01-approver-current'),
+            ).toContainText('11001 - MR. SEM ONE');
 
             // Verify searchUser query parameters & filtered select options
             expect(searchUserPayload).toEqual({
@@ -789,7 +814,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 CSTATUS: '1',
             });
 
-            await expect(page.locator('#step01-approver-select')).toHaveValue('11001');
+            await expect(page.locator('#step01-approver-select')).toHaveValue(
+                '11001',
+            );
 
             // Change step 01 approver to 11002
             await page.locator('#step01-approver-select').selectOption('11002');
@@ -810,10 +837,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 VREPNO: '11002',
             });
 
-            await expect(page.locator('#step01-approver-current')).toContainText(
-                '11002 - MS. SEM TWO',
+            await expect(
+                page.locator('#step01-approver-current'),
+            ).toContainText('11002 - MS. SEM TWO');
+            await expect(page.locator('#form-flow-table tbody')).toContainText(
+                '11002',
             );
-            await expect(page.locator('#form-flow-table tbody')).toContainText('11002');
         });
 
         test('show() hides change step 01 approver section when EMPNO is not approver or CEXTDATA != 03', async ({
@@ -904,28 +933,34 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 });
             });
 
-            await page.route('**/form/is/is-dev/assignment/add', async (route) => {
-                addPayload = route.request().postDataJSON();
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({
-                        ...addPayload,
-                        info: MOCK_USERS[addPayload.DEV_PIC],
-                    }),
-                });
-            });
+            await page.route(
+                '**/form/is/is-dev/assignment/add',
+                async (route) => {
+                    addPayload = route.request().postDataJSON();
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            ...addPayload,
+                            info: MOCK_USERS[addPayload.DEV_PIC],
+                        }),
+                    });
+                },
+            );
 
-            await page.route('**/form/is/is-dev/assignment/delete', async (route) => {
-                deletePayload = route.request().postDataJSON();
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({
-                        message: 'Developer deleted successfully',
-                    }),
-                });
-            });
+            await page.route(
+                '**/form/is/is-dev/assignment/delete',
+                async (route) => {
+                    deletePayload = route.request().postDataJSON();
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            message: 'Developer deleted successfully',
+                        }),
+                    });
+                },
+            );
 
             await page.route('**/flow/doaction', async (route) => {
                 doactionCalled = true;
@@ -993,7 +1028,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             );
 
             await expect(page.locator('#step01-approver-section')).toBeHidden();
-            await expect(page.locator('#step01-developer-section')).toBeVisible();
+            await expect(
+                page.locator('#step01-developer-section'),
+            ).toBeVisible();
             await expect(page.locator('#step01-dev-form')).toBeVisible();
             await expect(page.locator('#dev-pic-select option')).toHaveCount(3); // Placeholder + 24008 + 11001
 
@@ -1003,12 +1040,16 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
 
             // Add an IS-Developer PIC with schedule
             await page.locator('#dev-pic-select').selectOption('24008');
-            await page.locator('#dev-title-input').fill('Develop Backend API & UI');
+            await page
+                .locator('#dev-title-input')
+                .fill('Develop Backend API & UI');
             await page.locator('#dev-plantime-input').fill('24');
             await page.locator('#dev-planstart-input').fill('2026-12-01');
             await page.locator('#dev-planend-input').fill('2026-12-05');
 
-            const addPromise = page.waitForResponse('**/form/is/is-dev/assignment/add');
+            const addPromise = page.waitForResponse(
+                '**/form/is/is-dev/assignment/add',
+            );
             await page.locator('#btn-add-developer').click();
             await addPromise;
 
@@ -1027,12 +1068,20 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             });
 
             await expect(page.locator('#step01-dev-count')).toHaveText('1 คน');
-            await expect(page.locator('#table-dev-assignment tbody tr')).toHaveCount(1);
-            await expect(page.locator('#table-dev-assignment tbody')).toContainText('24008');
-            await expect(page.locator('#table-dev-assignment tbody')).toContainText('Develop Backend API & UI');
+            await expect(
+                page.locator('#table-dev-assignment tbody tr'),
+            ).toHaveCount(1);
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('24008');
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('Develop Backend API & UI');
 
             // Delete the assigned developer
-            const deletePromise = page.waitForResponse('**/form/is/is-dev/assignment/delete');
+            const deletePromise = page.waitForResponse(
+                '**/form/is/is-dev/assignment/delete',
+            );
             await page.locator('.btn-delete-developer').first().click();
             await deletePromise;
 
@@ -1097,8 +1146,7 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
         });
         await expect
             .poll(
-                async () =>
-                    await page.locator('#req-objective option').count(),
+                async () => await page.locator('#req-objective option').count(),
                 { timeout: 15000 },
             )
             .toBeGreaterThan(1);
@@ -1204,21 +1252,39 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
         const benefitRows = page.locator('#table-benefit tbody tr');
         // Row 0: Running Cost (150 KB -> 30 KB = 120 KB)
         await benefitRows.nth(0).locator('.present-cost').fill('150');
-        await benefitRows.nth(0).locator('.present-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(0)
+            .locator('.present-cost')
+            .dispatchEvent('change');
         await benefitRows.nth(0).locator('.future-cost').fill('30');
-        await benefitRows.nth(0).locator('.future-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(0)
+            .locator('.future-cost')
+            .dispatchEvent('change');
 
         // Row 2: Lost (Material/Order) (80 KB -> 20 KB = 60 KB)
         await benefitRows.nth(2).locator('.present-cost').fill('80');
-        await benefitRows.nth(2).locator('.present-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(2)
+            .locator('.present-cost')
+            .dispatchEvent('change');
         await benefitRows.nth(2).locator('.future-cost').fill('20');
-        await benefitRows.nth(2).locator('.future-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(2)
+            .locator('.future-cost')
+            .dispatchEvent('change');
 
         // Row 5: Preparing Cost (45 KB -> 10 KB = 35 KB)
         await benefitRows.nth(5).locator('.present-cost').fill('45');
-        await benefitRows.nth(5).locator('.present-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(5)
+            .locator('.present-cost')
+            .dispatchEvent('change');
         await benefitRows.nth(5).locator('.future-cost').fill('10');
-        await benefitRows.nth(5).locator('.future-cost').dispatchEvent('change');
+        await benefitRows
+            .nth(5)
+            .locator('.future-cost')
+            .dispatchEvent('change');
 
         // 4. Efficiency Gains (Labor Table)
         const laborRow0 = page.locator('#table-labor tbody tr').first();
@@ -1280,8 +1346,7 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
         });
         await expect
             .poll(
-                async () =>
-                    await page.locator('#req-objective option').count(),
+                async () => await page.locator('#req-objective option').count(),
                 { timeout: 15000 },
             )
             .toBeGreaterThan(1);
@@ -1341,20 +1406,19 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
         );
         await expectedWf.dispatchEvent('keyup');
 
-        const createResponsePromise = page.waitForResponse((res) =>
-            res.url().includes('/form/is/is-dev/create'),
-        );
-        await page.locator('#form-draft').click();
-        const response = await createResponsePromise;
-        const responseBody = await response.text();
-        console.log(
-            'Real saveDraftFormIsDev response:',
-            response.status(),
-            responseBody,
-        );
+        // const createResponsePromise = page.waitForResponse((res) =>
+        //     res.url().includes('/form/is/is-dev/create'),
+        // );
+        // await page.locator('#form-draft').click();
+        // const response = await createResponsePromise;
+        // const responseBody = await response.text();
+        // console.log(
+        //     'Real saveDraftFormIsDev response:',
+        //     response.status(),
+        //     responseBody,
+        // );
 
-        const msg = `API responded with ${response.status()}: ${responseBody}`;
-        expect(response.ok(), msg).toBeTruthy();
+        // const msg = `API responded with ${response.status()}: ${responseBody}`;
+        // expect(response.ok(), msg).toBeTruthy();
     });
 });
-

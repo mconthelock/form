@@ -6,6 +6,7 @@ import { searchUser } from '@amec/webasset/api/amec';
 import { getRepresent } from '@amec/webasset/api/rep';
 import { displayEmpInfo } from '@amec/webasset/indexDB';
 import { redirectWebflow } from '@amec/webasset/form';
+import { downloadOrOpenFile } from '@amec/webasset/api/file';
 import {
     formHeader,
     formHeaderInfo,
@@ -75,17 +76,33 @@ function escapeHtml(value) {
 
 async function handleFormAction({ action, remark }) {
     try {
-        if (action === 'approve' && step01State.enabled && step01State.targetStep) {
-            const selected = String($('#step01-approver-select').val() ?? '').trim();
-            const currentApv = String(step01State.targetStep.VAPVNO ?? '').trim();
+        if (
+            action === 'approve' &&
+            step01State.enabled &&
+            step01State.targetStep
+        ) {
+            const selected = String(
+                $('#step01-approver-select').val() ?? '',
+            ).trim();
+            const currentApv = String(
+                step01State.targetStep.VAPVNO ?? '',
+            ).trim();
             if (selected && selected !== currentApv) {
-                const saved = await saveStep01Approver(selected, { silent: true });
+                const saved = await saveStep01Approver(selected, {
+                    silent: true,
+                });
                 if (!saved) return;
             }
         }
 
-        if (action === 'approve' && devAssignState.editable && devAssignState.developers.length === 0) {
-            await showMessage('กรุณาเพิ่มผู้รับผิดชอบ (IS-Developer) อย่างน้อย 1 คนก่อนอนุมัติ');
+        if (
+            action === 'approve' &&
+            devAssignState.editable &&
+            devAssignState.developers.length === 0
+        ) {
+            await showMessage(
+                'กรุณาเพิ่มผู้รับผิดชอบ (IS-Developer) อย่างน้อย 1 คนก่อนอนุมัติ',
+            );
             return;
         }
 
@@ -196,8 +213,7 @@ async function initForm(defaultFormMst) {
     await initDeveloperAssignment(row, empNo);
 
     // Toggle ROI sections based on Request Type
-    const jobType =
-        row.JOBTYPE ?? row.REQUEST_TYPE ?? row.type?.TYPE_ID;
+    const jobType = row.JOBTYPE ?? row.REQUEST_TYPE ?? row.type?.TYPE_ID;
     if (jobType !== undefined && jobType !== null && String(jobType) >= '3') {
         $('.form-roi').addClass('hidden');
     } else {
@@ -450,7 +466,8 @@ async function initStep01ApproverChanger(form, empNo) {
         enabled: true,
     };
 
-    const stepName = targetStep.steps?.VNAME || `CEXTDATA ${TARGET_STEP_CEXTDATA}`;
+    const stepName =
+        targetStep.steps?.VNAME || `CEXTDATA ${TARGET_STEP_CEXTDATA}`;
     $('#step01-approver-step-name').text(stepName);
     $('#step01-approver-section').removeClass('hidden');
     setStep01Feedback('');
@@ -514,18 +531,26 @@ async function initStep01ApproverChanger(form, empNo) {
 
     $(document)
         .off('click.step01Change', '#btn-change-step01-approver')
-        .on('click.step01Change', '#btn-change-step01-approver', async function () {
-            const selected = String($('#step01-approver-select').val() ?? '').trim();
-            if (!selected) {
-                $('#step01-approver-select').attr('aria-invalid', 'true').trigger('focus');
-                const msg = 'กรุณาเลือกผู้อนุมัติ';
-                setStep01Feedback(msg, 'error');
-                await showMessage(msg);
-                return;
-            }
-            $('#step01-approver-select').removeAttr('aria-invalid');
-            await saveStep01Approver(selected);
-        });
+        .on(
+            'click.step01Change',
+            '#btn-change-step01-approver',
+            async function () {
+                const selected = String(
+                    $('#step01-approver-select').val() ?? '',
+                ).trim();
+                if (!selected) {
+                    $('#step01-approver-select')
+                        .attr('aria-invalid', 'true')
+                        .trigger('focus');
+                    const msg = 'กรุณาเลือกผู้อนุมัติ';
+                    setStep01Feedback(msg, 'error');
+                    await showMessage(msg);
+                    return;
+                }
+                $('#step01-approver-select').removeAttr('aria-invalid');
+                await saveStep01Approver(selected);
+            },
+        );
 }
 
 function setDevFeedback(message = '', type = 'info') {
@@ -633,7 +658,10 @@ async function initDeveloperAssignment(row, empNo) {
 
     $('#step01-developer-section').removeClass('hidden');
     $('#step01-dev-form').toggleClass('hidden', !isEditable);
-    $('#table-dev-assignment .dev-action-col').toggleClass('hidden', !isEditable);
+    $('#table-dev-assignment .dev-action-col').toggleClass(
+        'hidden',
+        !isEditable,
+    );
     setDevFeedback('');
 
     if (isEditable) {
@@ -646,18 +674,23 @@ async function initDeveloperAssignment(row, empNo) {
             devAssignState.candidates = list
                 .filter(
                     (u) =>
-                        String(u.SDEPCODE ?? '').trim() === TARGET_APPROVER_DEPT &&
+                        String(u.SDEPCODE ?? '').trim() ===
+                            TARGET_APPROVER_DEPT &&
                         (u.CSTATUS == null || String(u.CSTATUS).trim() === '1'),
                 )
                 .sort((a, b) =>
-                    String(a.SEMPNO ?? '').localeCompare(String(b.SEMPNO ?? '')),
+                    String(a.SEMPNO ?? '').localeCompare(
+                        String(b.SEMPNO ?? ''),
+                    ),
                 );
         } catch (err) {
             console.error('Error loading IS-Developer candidates:', err);
             setDevFeedback('ไม่สามารถโหลดรายชื่อ IS-Developer ได้', 'error');
         }
 
-        const optionsHtml = ['<option value="">-- เลือก IS-Developer --</option>'];
+        const optionsHtml = [
+            '<option value="">-- เลือก IS-Developer --</option>',
+        ];
         for (const u of devAssignState.candidates) {
             const code = String(u.SEMPNO ?? '').trim();
             const label = `${code} - ${u.SNAME ?? ''}${u.SSEC ? ` (${u.SSEC})` : ''}`;
@@ -678,8 +711,12 @@ async function initDeveloperAssignment(row, empNo) {
             const devPic = String($('#dev-pic-select').val() ?? '').trim();
             const devTitle = String($('#dev-title-input').val() ?? '').trim();
             const devPlanTime = Number($('#dev-plantime-input').val());
-            const devPlanStart = String($('#dev-planstart-input').val() ?? '').trim();
-            const devPlanEnd = String($('#dev-planend-input').val() ?? '').trim();
+            const devPlanStart = String(
+                $('#dev-planstart-input').val() ?? '',
+            ).trim();
+            const devPlanEnd = String(
+                $('#dev-planend-input').val() ?? '',
+            ).trim();
 
             if (!devPic) {
                 setDevFeedback('กรุณาเลือก IS-Developer (PIC)', 'error');
@@ -694,18 +731,27 @@ async function initDeveloperAssignment(row, empNo) {
                 return;
             }
             if (!Number.isFinite(devPlanTime) || devPlanTime <= 0) {
-                setDevFeedback('กรุณาระบุ Plan Time (ชั่วโมง) ที่มากกว่า 0', 'error');
+                setDevFeedback(
+                    'กรุณาระบุ Plan Time (ชั่วโมง) ที่มากกว่า 0',
+                    'error',
+                );
                 $('#dev-plantime-input').trigger('focus');
                 await showMessage('กรุณาระบุ Plan Time (ชั่วโมง) ที่มากกว่า 0');
                 return;
             }
             if (!devPlanStart || !devPlanEnd) {
-                setDevFeedback('กรุณาระบุวันที่ Plan Start และ Plan End', 'error');
+                setDevFeedback(
+                    'กรุณาระบุวันที่ Plan Start และ Plan End',
+                    'error',
+                );
                 await showMessage('กรุณาระบุวันที่ Plan Start และ Plan End');
                 return;
             }
             if (dayjs(devPlanEnd).isBefore(dayjs(devPlanStart), 'day')) {
-                setDevFeedback('วันที่ Plan End ต้องไม่น้อยกว่า Plan Start', 'error');
+                setDevFeedback(
+                    'วันที่ Plan End ต้องไม่น้อยกว่า Plan Start',
+                    'error',
+                );
                 $('#dev-planend-input').trigger('focus');
                 await showMessage('วันที่ Plan End ต้องไม่น้อยกว่า Plan Start');
                 return;
@@ -796,7 +842,7 @@ async function initDeveloperAssignment(row, empNo) {
         });
 }
 
-function renderAttachments(files) {
+export function renderAttachments(files) {
     const $list = $('#attachment-list ul');
     $list.empty();
 
@@ -806,29 +852,53 @@ function renderAttachments(files) {
     }
 
     files.forEach((f) => {
-        const name =
-            f.FILE_ONAME ||
-            f.ORIGINAL_NAME ||
-            f.FILE_NAME ||
-            f.FILENAME ||
-            f.name ||
-            'Attachment';
-        const url = f.FILE_URL || f.URL || f.url || f.path || '';
-        const safeName = escapeHtml(name);
-        if (url) {
-            $list.append(
-                `<li class="flex items-center gap-2 text-sm">
-                    <i class="fi fi-rr-clip text-primary"></i>
-                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="link link-primary hover:underline">${safeName}</a>
-                </li>`,
-            );
+        const originalName = f.FILE_ONAME || f.FILE_FNAME || 'Attachment';
+        const storedName = f.FILE_FNAME || f.FILE_ONAME || '';
+        const baseDir = f.FILE_PATH || '';
+
+        const $li = $('<li class="flex items-center gap-2 text-sm"></li>');
+        if (baseDir && storedName) {
+            $li.append('<i class="fi fi-rr-clip text-primary"></i>');
+            const $link = $(
+                '<a href="#" rel="noopener noreferrer" class="link link-primary hover:underline download-attachment"></a>',
+            )
+                .text(originalName)
+                .attr('data-base-dir', baseDir)
+                .attr('data-stored-name', storedName)
+                .attr('data-original-name', originalName);
+            $li.append($link);
         } else {
-            $list.append(
-                `<li class="flex items-center gap-2 text-sm text-gray-700">
-                    <i class="fi fi-rr-clip text-gray-500"></i>
-                    <span>${safeName}</span>
-                </li>`,
-            );
+            $li.addClass('text-gray-700');
+            $li.append('<i class="fi fi-rr-clip text-gray-500"></i>');
+            $li.append($('<span></span>').text(originalName));
         }
+        $list.append($li);
     });
+
+    $(document)
+        .off('click.downloadAttachment', '.download-attachment')
+        .on(
+            'click.downloadAttachment',
+            '.download-attachment',
+            async function (e) {
+                e.preventDefault();
+
+                const baseDir = $(this).attr('data-base-dir');
+                const storedName = $(this).attr('data-stored-name');
+                const originalName = $(this).attr('data-original-name');
+
+                if (!baseDir || !storedName) return;
+
+                try {
+                    await downloadOrOpenFile({
+                        baseDir,
+                        storedName,
+                        originalName,
+                        mode: 'download',
+                    });
+                } catch (error) {
+                    console.error('Error downloading attachment:', error);
+                }
+            },
+        );
 }
