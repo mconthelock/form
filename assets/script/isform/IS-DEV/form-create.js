@@ -45,6 +45,31 @@ import {
 } from './shared.js';
 select2();
 
+const deletedFileIds = new Set();
+
+function renderEditableAttachments(files = []) {
+    deletedFileIds.clear();
+    renderAttachments(files, {
+        editable: true,
+        onDelete: (fileId, $li) => {
+            deletedFileIds.add(fileId);
+            $li.remove();
+            if ($('#attachment-list ul li').length === 0) {
+                $('#attachment-list ul').append(
+                    '<li class="text-sm text-gray-400">ไม่มีเอกสารแนบ</li>',
+                );
+            }
+        },
+    });
+    $('#attachment-list').toggleClass('hidden', !files || files.length === 0);
+}
+
+function resetFileInputs() {
+    $('.file-input-wrap').html(
+        '<input type="file" class="file-input w-full attachments border-gray-300 text-sm" name="attachments[]" />',
+    );
+}
+
 export function initDevCreateForm(options = {}) {
     const defaultFormMst = {
         ...DEFAULT_FORM_MST,
@@ -165,10 +190,20 @@ export function initDevCreateForm(options = {}) {
     $(document).on('click', '#add-file', async function (e) {
         e.preventDefault();
         const wrap = $('.file-input-wrap');
-        const newInput = $(
-            '<input type="file" class="file-input file-input-sm w-full attachments" name="attachments[]" />',
-        );
-        wrap.append(newInput);
+        const newRow = $(`
+            <div class="flex items-center gap-2 w-full file-input-row">
+                <input type="file" class="file-input file-input-sm w-full attachments border-gray-300 text-sm" name="attachments[]" />
+                <button type="button" class="btn btn-sm btn-ghost text-error btn-remove-file-input shrink-0" title="ลบช่องไฟล์">
+                    <i class="fi fi-rr-trash"></i>
+                </button>
+            </div>
+        `);
+        wrap.append(newRow);
+    });
+
+    $(document).on('click', '.btn-remove-file-input', function (e) {
+        e.preventDefault();
+        $(this).closest('.file-input-row').remove();
     });
 
     //Benefit Table
@@ -367,10 +402,7 @@ async function initEditForm() {
         .val(res.EXPECTED_WORKFLOW ?? '')
         .trigger('keyup');
 
-    renderAttachments(res.files || []);
-    if (res.files && res.files.length > 0) {
-        $('#attachment-list').removeClass('hidden');
-    }
+    renderEditableAttachments(res.files || []);
 
     // Benefit Table
     fillBenefitTable(res.benefit || res.benefits || []);
@@ -393,15 +425,46 @@ async function initEditForm() {
     await recalculateTotals();
 }
 
+function redirectAfterSave(saved, { mode = null } = {}) {
+    const row = Array.isArray(saved) ? saved[0] : saved;
+    const url = new URL(window.location.href);
+    const nfrmno = row?.NFRMNO ?? $('#NFRMNO').val();
+    const vorgno = row?.VORGNO ?? $('#VORGNO').val();
+    const cyear = row?.CYEAR ?? $('#CYEAR').val();
+    const cyear2 = row?.CYEAR2 ?? $('#CYEAR2').val();
+    const nrunno = row?.NRUNNO ?? $('#NRUNNO').val();
+    const empno = url.searchParams.get('empno') || $('#EMPNO').val();
+
+    if (nfrmno) url.searchParams.set('no', nfrmno);
+    if (vorgno) url.searchParams.set('orgNo', vorgno);
+    if (cyear) url.searchParams.set('y', cyear);
+    if (cyear2) url.searchParams.set('y2', cyear2);
+    if (nrunno) url.searchParams.set('runno', nrunno);
+    if (empno) url.searchParams.set('empno', empno);
+
+    if (mode) {
+        url.searchParams.set('mode', String(mode));
+    } else {
+        url.searchParams.delete('mode');
+    }
+
+    window.location.replace(url.href);
+}
+
 //Save Draft Form
 async function handleSaveDraft() {
     $('#STATUS').val('0');
     const formdata = await formData(true);
+    let saved;
     if ($('#MODE').val() == '2' || intVal($('#NRUNNO').val()) > 0) {
-        await updateFormIsDev(formdata);
+        saved = await updateFormIsDev(formdata);
     } else {
-        await createFormIsDev(formdata);
+        saved = await createFormIsDev(formdata);
     }
+
+    deletedFileIds.clear();
+    resetFileInputs();
+    redirectAfterSave(saved, { mode: '2' });
 }
 
 //Confirm Form
@@ -422,11 +485,16 @@ async function handleSubmitForm() {
 
     $('#STATUS').val('1');
     const formdata = await formData();
+    let saved;
     if ($('#MODE').val() == '2' || intVal($('#NRUNNO').val()) > 0) {
-        await updateFormIsDev(formdata);
+        saved = await updateFormIsDev(formdata);
     } else {
-        await createFormIsDev(formdata);
+        saved = await createFormIsDev(formdata);
     }
+
+    deletedFileIds.clear();
+    resetFileInputs();
+    redirectAfterSave(saved);
 }
 
 async function verifyForm(form) {
@@ -572,7 +640,9 @@ async function formData(draft = false) {
     if (intVal($('.total-labor').val()) > 0) collectLaborData(formData);
     if (intVal($('#total-investment-cost').val()) > 0)
         collectInvestmentData(formData);
-    if ($('.attachments').length > 0) setAttachments(formData);
+    if ($('.attachments').length > 0 || deletedFileIds.size > 0) {
+        setAttachments(formData);
+    }
     return formData;
 }
 
@@ -584,4 +654,7 @@ function setAttachments(formData) {
             }
         }
     });
+    for (const fileId of deletedFileIds) {
+        formData.append('DELETE_FILES[]', fileId);
+    }
 }

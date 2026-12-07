@@ -174,7 +174,10 @@ export function getActiveApprovalContext(form, empNo) {
     };
 }
 
-export function renderAttachments(files) {
+export function renderAttachments(
+    files,
+    { editable = false, onDelete = null } = {},
+) {
     const $list = $('#attachment-list ul');
     $list.empty();
 
@@ -187,23 +190,38 @@ export function renderAttachments(files) {
         const originalName = f.FILE_ONAME || f.FILE_FNAME || 'Attachment';
         const storedName = f.FILE_FNAME || f.FILE_ONAME || '';
         const baseDir = f.FILE_PATH || '';
+        const fileId = f.FILE_ID;
 
-        const $li = $('<li class="flex items-center gap-2 text-sm"></li>');
+        const $li = $(
+            '<li class="flex items-center justify-between gap-2 text-sm"></li>',
+        );
+        const $info = $('<div class="flex items-center gap-2 min-w-0"></div>');
+
         if (baseDir && storedName) {
-            $li.append('<i class="fi fi-rr-clip text-primary"></i>');
+            $info.append('<i class="fi fi-rr-clip text-primary shrink-0"></i>');
             const $link = $(
-                '<a href="#" rel="noopener noreferrer" class="link link-primary hover:underline download-attachment"></a>',
+                '<a href="#" rel="noopener noreferrer" class="link link-primary hover:underline truncate download-attachment"></a>',
             )
                 .text(originalName)
                 .attr('data-base-dir', baseDir)
                 .attr('data-stored-name', storedName)
                 .attr('data-original-name', originalName);
-            $li.append($link);
+            $info.append($link);
         } else {
-            $li.addClass('text-gray-700');
-            $li.append('<i class="fi fi-rr-clip text-gray-500"></i>');
-            $li.append($('<span></span>').text(originalName));
+            $info.addClass('text-gray-700');
+            $info.append('<i class="fi fi-rr-clip text-gray-500 shrink-0"></i>');
+            $info.append($('<span class="truncate"></span>').text(originalName));
         }
+
+        $li.append($info);
+
+        if (editable && fileId !== undefined && fileId !== null) {
+            const $delBtn = $(
+                '<button type="button" class="btn btn-xs btn-ghost text-error btn-remove-existing-file shrink-0" title="ลบไฟล์แนบ"><i class="fi fi-rr-trash"></i></button>',
+            ).attr('data-file-id', fileId);
+            $li.append($delBtn);
+        }
+
         $list.append($li);
     });
 
@@ -233,4 +251,20 @@ export function renderAttachments(files) {
                 }
             },
         );
+
+    $(document).off('click.removeExistingFile', '.btn-remove-existing-file');
+    if (editable && typeof onDelete === 'function') {
+        $(document).on(
+            'click.removeExistingFile',
+            '.btn-remove-existing-file',
+            function (e) {
+                e.preventDefault();
+                const fileId = Number($(this).attr('data-file-id'));
+                const $li = $(this).closest('li');
+                if (Number.isFinite(fileId)) {
+                    onDelete(fileId, $li);
+                }
+            },
+        );
+    }
 }

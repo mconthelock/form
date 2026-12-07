@@ -1,5 +1,5 @@
 <section class="flex flex-col w-80">
-    <h1 class="text-lg font-bold text-center mb-3">Debug Information</h1>
+    <h1 class="text-lg font-bold mb-3">Debug Information</h1>
     <div class="flex flex-col gap-2 p-3 bg-gray-200 border border-gray-300">
         <div class="flex gap-2 items-center">
             <span class="font-bold min-w-20">NFRMNO:</span>
@@ -19,7 +19,7 @@
         </div>
         <div class="flex gap-2 items-center">
             <span class="font-bold min-w-20">RUNNO:</span>
-            <input class="input" id="debug-runno" value="{{ $NRUNNO }}"></input>
+            <input type="number" class="input" id="debug-runno" value="{{ $NRUNNO }}"></input>
         </div>
         <div class="flex gap-2 items-center">
             <span class="font-bold min-w-20">EMPNO:</span>

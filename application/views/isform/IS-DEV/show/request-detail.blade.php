@@ -30,11 +30,13 @@
             </legend>
             <div class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-10 text-base text-gray-800 flex gap-5">
                 <div class="flex gap-2">
-                    <i class="fi fi-rr-checkbox text-xl"></i>
+                    {{-- <i class="fi fi-rr-checkbox text-xl"></i> --}}
+                    {{-- <i class="fi fi-rr-square text-xl"></i> --}}
+                    <i class="fi fi-rr-square text-xl" id="as400"></i>
                     <span>AS400</span>
                 </div>
                 <div class="flex gap-2">
-                    <i class="fi fi-rr-square text-xl"></i>
+                    <i class="fi fi-rr-square text-xl" id="windows"></i>
                     <span>Windows Application</span>
                 </div>
             </div>

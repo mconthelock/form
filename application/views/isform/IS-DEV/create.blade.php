@@ -3,9 +3,9 @@
 @section('contents')
     <form action="#" id="form-is-dev">
         <input type="text" class="hidden" id="MODE" value="{{ $mode ?? 1 }}" />
-        <input type="text" class="hiddenx" value="{{ $CATEGORY }}" data-map="CATEGORY" />
-        <input type="text" class="hiddenx" value="{{ $PLANYEAR }}" data-map="PLANYEAR" />
-        <input type="text" class="hiddenx" id="STATUS" value="1" data-map="STATUS" />
+        <input type="text" class="hidden" value="{{ $CATEGORY }}" data-map="CATEGORY" />
+        <input type="text" class="hidden" value="{{ $PLANYEAR }}" data-map="PLANYEAR" />
+        <input type="text" class="hidden" id="STATUS" value="1" data-map="STATUS" />
 
         <main class="webform-theme flex flex-col gap-4 pb-8 text-base">
             @include('layouts/form-header')

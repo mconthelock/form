@@ -144,6 +144,15 @@ function populateMappedViewFields(row, jobType) {
                       : undefined;
             $(this).html(escapeHtml(value ?? '').replace(/\n/g, '<br>'));
         });
+
+    if (String(row.AS400) === '1') {
+        $('#as400').toggleClass('fi-rr-square');
+        $('#as400').toggleClass('fi-rr-checkbox');
+    }
+    if (String(row.WINDOWS) === '1') {
+        $('#windows').toggleClass('fi-rr-square');
+        $('#windows').toggleClass('fi-rr-checkbox');
+    }
 }
 
 async function initForm(defaultFormMst) {
@@ -162,7 +171,7 @@ async function initForm(defaultFormMst) {
     await formApprovalBtn(row.form || null, {
         approve: true,
         reject: true,
-        return: true,
+        return: false,
         remark: true,
         print: true,
         empno: $('#EMPNO').val(),
