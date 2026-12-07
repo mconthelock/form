@@ -188,8 +188,7 @@ export function collectBenefitData(formData) {
     let i = 0;
     $('#table-benefit tbody tr').each(function () {
         const $row = $(this);
-        if (intVal($row.find('.subtotal-cost').val()) <= 0) return;
-
+        //if (intVal($row.find('.subtotal-cost').val()) <= 0) return;
         const benefitId = $row.data('benefit-id') ?? $row.index();
         formData.append(`benefit[${i}][BENEFIT_TYPE]`, benefitId);
         formData.append(
@@ -280,93 +279,68 @@ export async function totalInvestment() {
     return totalCost;
 }
 
-export async function getFormIsDev(data) {
+function postAjax(options) {
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${process.env.APP_API}/form/is/is-dev/search`,
             type: 'POST',
             dataType: 'json',
-            data: data,
+            ...options,
             success: function (response) {
                 resolve(response);
             },
-            error: function (error) {
-                reject(error);
+            error: function (xhr, status) {
+                if (
+                    status === 'parsererror' &&
+                    xhr.status >= 200 &&
+                    xhr.status < 300 &&
+                    !xhr.responseText
+                ) {
+                    resolve(null);
+                    return;
+                }
+                reject(xhr);
             },
         });
+    });
+}
+
+export async function getFormIsDev(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/search`,
+        data,
     });
 }
 
 export async function createFormIsDev(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-dev/create`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            processData: false,
-            contentType: false,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/create`,
+        data,
+        processData: false,
+        contentType: false,
     });
 }
 
 export async function updateFormIsDev(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-dev/update`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            processData: false,
-            contentType: false,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/update`,
+        data,
+        processData: false,
+        contentType: false,
     });
 }
 
 export async function addDeveloperIsDev(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-dev/assignment/add`,
-            type: 'POST',
-            dataType: 'json',
-            contentType: 'application/json',
-            data: JSON.stringify(data),
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/assignment/add`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
     });
 }
 
 export async function deleteDeveloperIsDev(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-dev/assignment/delete`,
-            type: 'POST',
-            dataType: 'json',
-            contentType: 'application/json',
-            data: JSON.stringify(data),
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/assignment/delete`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
     });
 }

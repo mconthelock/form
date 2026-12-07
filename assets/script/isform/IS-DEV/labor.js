@@ -243,8 +243,7 @@ export function collectLaborData(formData) {
     let i = 0;
     $('#table-labor tbody tr').each(function () {
         const $row = $(this);
-        if (intVal($row.find('.labor-total').val()) <= 0) return;
-
+        //if (intVal($row.find('.labor-total').val()) <= 0) return;
         formData.append(
             `manhours[${i}][POSITION]`,
             $row.find('.select-position').val(),

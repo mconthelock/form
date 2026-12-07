@@ -12,41 +12,41 @@
             </legend>
             <ul class="flex flex-col gap-5 pt-1">
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name"
-                        value="1" id="system_name_as400" />
+                    <input type="checkbox" name="as400" class="checkbox checkbox-primary" value="1"
+                        id="as400" />
                     <span>AS400 Application</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="checkbox" name="system_name" class="checkbox checkbox-primary system_name"
-                        value="2" id="system_name_windows" />
+                    <input type="checkbox" name="windows" class="checkbox checkbox-primary" value="2"
+                        id="windows" />
                     <span>Windows Application</span>
                 </li>
             </ul>
         </fieldset>
 
         <fieldset class="fieldset">
-            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">Request Type
+            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">
+                Request Type
             </legend>
             <ul class="flex flex-wrap gap-4 pt-1">
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="request_type" class="radio radio-primary request-type" value="1"
-                        checked />
+                    <input type="radio" name="job_type" class="radio radio-primary job-type" value="1" checked />
                     <span>New Program/Additional Request</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="request_type" class="radio radio-primary request-type" value="2" />
+                    <input type="radio" name="job_type" class="radio radio-primary job-type" value="2" />
                     <span>Modify Program</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="request_type" class="radio radio-primary request-type" value="3" />
+                    <input type="radio" name="job_type" class="radio radio-primary job-type" value="3" />
                     <span>Fixed Error Program</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="request_type" class="radio radio-primary request-type" value="4" />
+                    <input type="radio" name="job_type" class="radio radio-primary job-type" value="4" />
                     <span>Data Change</span>
                 </li>
                 <li class="flex items-center gap-2.5 text-base">
-                    <input type="radio" name="request_type" class="radio radio-primary request-type" value="5" />
+                    <input type="radio" name="job_type" class="radio radio-primary job-type" value="5" />
                     <span>Search Data</span>
                 </li>
             </ul>
@@ -55,9 +55,10 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <fieldset class="fieldset">
-            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">Program Name
+            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">
+                Program Name
             </legend>
-            <input type="text" class="input w-full text-base req-1" name="program_name"
+            <input type="text" class="input w-full text-base req-1" name="system_name"
                 placeholder="ชื่อโปรแกรม เช่น Webflow, SCM, Cost Reduction หรือ Procurement เป็นต้น"
                 data-map="SYSTEMNAME" />
         </fieldset>

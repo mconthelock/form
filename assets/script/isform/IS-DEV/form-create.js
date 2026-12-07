@@ -35,14 +35,15 @@ import {
     collectInvestmentData,
     loadDevices,
 } from './investment.js';
-import { renderAttachments } from './form-view.js';
+import {
+    DEFAULT_FORM_MST,
+    getFormQueryPayload,
+    renderFormHeaderAndInfo,
+    toggleRoiSection,
+    recalculateTotals,
+    renderAttachments,
+} from './shared.js';
 select2();
-
-const DEFAULT_FORM_MST = {
-    VANAME: 'IS-DEV',
-    VNAME: 'Computer Program Requisition Form',
-    VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
-};
 
 export function initDevCreateForm(options = {}) {
     const defaultFormMst = {
@@ -72,13 +73,13 @@ export function initDevCreateForm(options = {}) {
         );
 
         if (maxRequestType !== null && Number.isFinite(maxRequestType)) {
-            $('.request-type').each(function () {
+            $('.job-type').each(function () {
                 const value = Number($(this).val());
                 if (value > maxRequestType) {
                     $(this).closest('li').addClass('hidden');
                 }
             });
-            $('.request-type')
+            $('.job-type')
                 .closest('ul')
                 .addClass('flex-col')
                 .removeClass('flex-wrap');
@@ -95,12 +96,12 @@ export function initDevCreateForm(options = {}) {
         await setSelect2();
         await setDatePicker({
             altInput: true,
+            allowInput: true,
             mode: 'month',
             altFormat: 'Y-M',
             dateFormat: 'Y-m-01',
             minDate: dayjs().format('YYYY-MM'),
         });
-        $('.flatpickr-input').removeClass('input');
 
         await formApprovalBtn(null, {
             draft: true,
@@ -130,15 +131,8 @@ export function initDevCreateForm(options = {}) {
         $(this).val(value);
     });
 
-    $(document).on('click', '.request-type', async function () {
-        const val = $(this).val();
-        if (val >= '3') {
-            $('.form-roi').addClass('hidden');
-            $('.form-roi input').val('');
-            $('.form-roi select').val('');
-        } else {
-            $('.form-roi').removeClass('hidden');
-        }
+    $(document).on('click', '.job-type', async function () {
+        toggleRoiSection($(this).val(), { clearOnHide: true });
     });
 
     $(document).on('change', '#req-objective', function () {
@@ -306,42 +300,15 @@ export function initDevCreateForm(options = {}) {
 }
 
 async function initEditForm() {
-    const data = await getFormIsDev({
-        NFRMNO: $('#NFRMNO').val(),
-        VORGNO: $('#VORGNO').val(),
-        CYEAR: $('#CYEAR').val(),
-        CYEAR2: $('#CYEAR2').val(),
-        NRUNNO: $('#NRUNNO').val(),
-        EMPNO: $('#EMPNO').val(),
-    });
-
+    const data = await getFormIsDev(getFormQueryPayload());
     if (!data || !data[0]) {
         await initLaborTable({ readonly: false, data: [null] });
         await initInvestmentTable({ readonly: false, data: [null] });
         return;
     }
-
     const res = data[0];
-
     // Requester & Input By Info
-    if (res.form?.formmst) {
-        await formHeader(res.form);
-    }
-    const reqBy =
-        res.REQBY || res.REQ_PIC || res.form?.VREQNO || $('#EMPNO').val();
-    const inputBy =
-        res.INPUTBY || res.INPUT_BY || res.form?.VINPUTER || $('#EMPNO').val();
-    await formHeaderInfo(
-        {
-            ...(res.form || {}),
-            VREQNO: reqBy,
-            VINPUTER: inputBy,
-        },
-        {
-            editableReq: true,
-        },
-    );
-
+    await renderFormHeaderAndInfo(res, { editableReq: true });
     if (res.CATEGORY !== undefined) {
         $('[data-map="CATEGORY"]').val(res.CATEGORY);
     }
@@ -350,17 +317,12 @@ async function initEditForm() {
     }
 
     // Request Type
-    const jobType =
-        res.JOBTYPE ?? res.REQUEST_TYPE ?? res.category?.CATEGORY_ID;
+    const jobType = res.JOBTYPE;
     if (jobType !== undefined && jobType !== null && jobType !== '') {
-        const radio = $(`.request-type[value="${jobType}"]`);
+        const radio = $(`.job-type[value="${jobType}"]`);
         if (radio.length) {
             radio.prop('checked', true);
-            if (String(jobType) >= '3') {
-                $('.form-roi').addClass('hidden');
-            } else {
-                $('.form-roi').removeClass('hidden');
-            }
+            toggleRoiSection(jobType);
         }
     }
 
@@ -371,8 +333,8 @@ async function initEditForm() {
         .val(res.PURPOSE ?? '')
         .trigger('keyup');
 
-    $('#system_name_as400').prop('checked', res.AS400 == '1');
-    $('#system_name_windows').prop('checked', res.WINDOWS == '1');
+    $('#as400').prop('checked', res.AS400 == '1');
+    $('#windows').prop('checked', res.WINDOWS == '1');
 
     if (res.OBJECTIVE !== undefined && res.OBJECTIVE !== null) {
         $('#req-objective').val(String(res.OBJECTIVE)).trigger('change');
@@ -428,9 +390,7 @@ async function initEditForm() {
         data: Array.isArray(invests) && invests.length > 0 ? invests : [null],
     });
 
-    await totalLabor();
-    await totalInvestment();
-    await totalBenefit();
+    await recalculateTotals();
 }
 
 //Save Draft Form
@@ -567,6 +527,19 @@ async function formData(draft = false) {
     const remark = ($('#form-header-remark-input').val() || '').trim();
 
     const formData = new FormData();
+    formData.append('NFRMNO', $('#NFRMNO').val());
+    formData.append('VORGNO', $('#VORGNO').val());
+    formData.append('CYEAR', $('#CYEAR').val());
+    formData.append('INPUTBY', $('#EMPNO').val());
+    formData.append('REQBY', requestor);
+    formData.append('JOBTYPE', $('.job-type:checked').val());
+    if (remark) formData.append('VREMARK', remark);
+    if (draft) formData.append('DRAFT', '1');
+    if ($('#MODE').val() == '2' || intVal($('#NRUNNO').val()) > 0) {
+        formData.append('CYEAR2', $('#CYEAR2').val());
+        formData.append('NRUNNO', $('#NRUNNO').val());
+    }
+
     $('#form-is-dev')
         .find('input, textarea, select')
         .each(function () {
@@ -581,18 +554,7 @@ async function formData(draft = false) {
                 formData.append(map, val);
             }
         });
-    formData.append('NFRMNO', $('#NFRMNO').val());
-    formData.append('VORGNO', $('#VORGNO').val());
-    formData.append('CYEAR', $('#CYEAR').val());
-    formData.append('INPUTBY', $('#EMPNO').val());
-    if ($('#MODE').val() == '2' || intVal($('#NRUNNO').val()) > 0) {
-        formData.append('CYEAR2', $('#CYEAR2').val());
-        formData.append('NRUNNO', $('#NRUNNO').val());
-    }
-    formData.append('JOBTYPE', $('.request-type:checked').val());
-    formData.append('REQBY', requestor);
-    if (remark) formData.append('VREMARK', remark);
-    if (draft) formData.append('DRAFT', '1');
+
     const user = await displayEmpInfo(requestor);
     const org =
         user.SSECCODE != '00'
@@ -603,16 +565,9 @@ async function formData(draft = false) {
     formData.append('REQ_ORG', org);
     formData.append('REQ_PIC', requestor);
     formData.append('REQ_DATE', dayjs().format('YYYY-MM-DD'));
-    formData.append(
-        'SYSTEM_TYPE',
-        $('#system_name_as400').is(':checked') ? '1' : '2',
-    );
-    if ($('#system_name_as400').is(':checked')) {
-        formData.append('AS400', '1');
-    }
-    if ($('#system_name_windows').is(':checked')) {
-        formData.append('WINDOWS', '1');
-    }
+    formData.append('SYSTEM_TYPE', $('#as400').is(':checked') ? '1' : '2');
+    if ($('#as400').is(':checked')) formData.append('AS400', '1');
+    if ($('#windows').is(':checked')) formData.append('WINDOWS', '1');
     if (intVal($('.total-benefit').val()) > 0) collectBenefitData(formData);
     if (intVal($('.total-labor').val()) > 0) collectLaborData(formData);
     if (intVal($('#total-investment-cost').val()) > 0)

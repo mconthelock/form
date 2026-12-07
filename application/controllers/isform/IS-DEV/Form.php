@@ -19,5 +19,6 @@ class Form extends MY_Controller{
         $this->formname = 'IS-DEV';
         $this->category = 2;
         $this->viewDir = 'isform/IS-DEV';
+        $this->debug = true;
     }
 }

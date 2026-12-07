@@ -38,6 +38,7 @@ trait IsDevFormTrait {
 
     public function main(){
         $data = $this->setFormProp($this->formname);
+        $data['DEBUGGER'] = $this->debug ?? false;
         $data['CATEGORY'] = $this->category ?? 2;
         $data['PLANYEAR'] = date('Y');
         if(empty($data)) throw new Exception("Error Processing Request", 1);

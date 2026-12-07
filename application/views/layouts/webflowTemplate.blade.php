@@ -25,30 +25,14 @@
 
 <body class="flex flex-col min-h-screen">
     <input type="checkbox" id="loading-box" class="modal-toggle" checked />
-
-    <div class="flex flex-col w-full px-4 mt-20 mb-20 md:px-8 lg:my-5">
-        @yield('contents')
-    </div>
-
-    <!-- <dialog id="confirm_box" class="modal">
-        <div class="modal-box">
-            <form method="dialog" class="">
-                <h3 class="text-lg font-bold flex items-center gap-3" id="confirm_title"></h3>
-                <p class="py-4" id="confirm_message"></p>
-                <textarea class="textarea textarea-bordered w-full h-24 hidden" id="confirm_reason"
-                    placeholder="Please enter your reson"></textarea>
-                <input type="hidden" id="confirm_key">
-                <div class="modal-action">
-                    <button class="btn btn-primary" id="confirm_accept"><span
-                            class="loading loading-spinner hidden"></span>
-                        Confirm</button>
-                    <button class="btn btn-error text-white" id="confirm_close">Discard</button>
-
-                </div>
-            </form>
+    <div class="flex w-full gap-3 px-4 mt-20 mb-20 md:px-8 lg:my-5">
+        <div class="flex-1">@yield('contents')</div>
+        <div class="flex-none {{ isset($DEBUGGER) && $DEBUGGER === true ? '' : 'hidden' }}">
+            @include('layouts/form-debugger')
         </div>
-    </dialog> -->
+    </div>
     @yield('scripts')
+    <script src="{{ $_ENV['APP_JS'] }}/debugger.js?ver={{ $GLOBALS['version'] }}"></script>
 </body>
 
 </html>
