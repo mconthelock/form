@@ -33,7 +33,7 @@
     <input type="hidden" id="appid" value="{{ $_ENV['APP_ID'] }}">
     <input type="checkbox" id="loading-box" class="modal-toggle" checked />
     <!-- Navbar -->
-    <div id="navbar" class="md:hidden!"></div>
+    <div id="navbar" class="h-16 md:hidden!"></div>
     <div class="drawer md:drawer-open">
         <input id="my-drawer-2" type="checkbox" class="drawer-toggle" />
         <div class="drawer-content flex flex-col items-center justify-start w-full h-full">

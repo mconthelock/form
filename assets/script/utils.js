@@ -16,6 +16,7 @@ import {
     initSidebar,
     setSidebarMenu,
     expandMenu,
+    timeOutLayout,
 } from '@amec/webasset/sidebar';
 import { root } from '@amec/webasset/utils';
 
@@ -23,12 +24,19 @@ export const host = $('meta[name=base_url]').attr('content');
 export const uri = $('meta[name=base_uri]').attr('content');
 
 const SIDEBAR_CACHE_KEY = 'amec_sidebar_html';
+const SIDEBAR_CACHE_META_KEY = 'amec_sidebar_meta';
 
-const saveSidebarSnapshot = () => {
+export const saveSidebarSnapshot = (meta = null) => {
     try {
         const sb = document.getElementById('sidebar');
         if (sb && sb.querySelector('#sidebar-menu')) {
             sessionStorage.setItem(SIDEBAR_CACHE_KEY, sb.outerHTML);
+            if (meta) {
+                sessionStorage.setItem(
+                    SIDEBAR_CACHE_META_KEY,
+                    JSON.stringify(meta),
+                );
+            }
         }
     } catch {
         // Ignore storage quota or private mode errors
@@ -38,8 +46,28 @@ const saveSidebarSnapshot = () => {
 export const clearSidebarSnapshot = () => {
     try {
         sessionStorage.removeItem(SIDEBAR_CACHE_KEY);
+        sessionStorage.removeItem(SIDEBAR_CACHE_META_KEY);
     } catch {
         // Ignore storage errors
+    }
+};
+
+const isSidebarHydrated = (expectedId, expectedLang) => {
+    try {
+        const sb = document.getElementById('sidebar');
+        if (
+            !sb ||
+            !sb.querySelector('#sidebar-menu') ||
+            !sb.querySelector('#profile')
+        ) {
+            return false;
+        }
+        const rawMeta = sessionStorage.getItem(SIDEBAR_CACHE_META_KEY);
+        if (!rawMeta) return false;
+        const meta = JSON.parse(rawMeta);
+        return meta.id === expectedId && meta.lang === expectedLang;
+    } catch {
+        return false;
     }
 };
 
@@ -64,16 +92,12 @@ const initFromCache = async (opt) => {
     const indexedDBID = decryptText(cookie, APP_NAME);
     const [appid, empno] = indexedDBID.split('-');
 
-    const [cachedMenu, cachedGroup] = await Promise.all([
+    const [cachedMenu, cachedGroup, info] = await Promise.all([
         getMenu(indexedDBID),
         getGroup(indexedDBID),
+        displayEmpInfo(empno),
     ]);
-    if (!cachedMenu?.data || !cachedGroup?.data) {
-        return null;
-    }
-
-    const info = await displayEmpInfo(empno);
-    if (!info) {
+    if (!cachedMenu?.data || !cachedGroup?.data || !info) {
         return null;
     }
 
@@ -91,13 +115,35 @@ const initFromCache = async (opt) => {
         .attr('groupcode', group.GROUP_CODE)
         .attr('program', indexedDBID);
 
+    const lang = opt.lang || 'en';
     if (opt.navbar !== false) {
         initNavbar(opt);
     }
     if (opt.sidebar !== false) {
-        initSidebar(opt);
-        await setSidebarMenu(menu, info, opt.lang || 'en');
-        saveSidebarSnapshot();
+        if (isSidebarHydrated(indexedDBID, lang)) {
+            const toggleId = opt.toggleId || 'my-drawer-2';
+            if (!$('.drawer-side > .drawer-overlay').length) {
+                $('#sidebar').before(
+                    `<label for="${toggleId}" aria-label="close sidebar" class="drawer-overlay"></label>`,
+                );
+            }
+            if (!$('#handleTimeout').length) {
+                $('body').append(timeOutLayout());
+            }
+            if (opt.navbar !== false && info) {
+                const { APP_IMG } = getConfig();
+                const profileImg = info.image
+                    ? info.image
+                    : `${APP_IMG}/avatar.png`;
+                $('#nav-profile').html(
+                    `<img alt="${info.SNAME}" src="${profileImg}" />`,
+                );
+            }
+        } else {
+            initSidebar(opt);
+            await setSidebarMenu(menu, info, lang);
+            saveSidebarSnapshot({ id: indexedDBID, lang });
+        }
     }
     if ($('#bgpreload').length) {
         showbgLoader({ show: false });
@@ -162,7 +208,13 @@ export const initApp = async (opt = {}) => {
             const cached = await initFromCache(mergedOpt);
             if (cached === null) {
                 const res = await initAuthen(mergedOpt);
-                saveSidebarSnapshot();
+                if (res) {
+                    const program = $('#user-login').attr('program') || '';
+                    saveSidebarSnapshot({
+                        id: program,
+                        lang: mergedOpt.lang || 'en',
+                    });
+                }
                 return res;
             }
             return cached;

@@ -1,16 +1,15 @@
 import '@flaticon/flaticon-uicons/css/all/all.css';
-import { initApp } from './utils';
+import { showLoader } from '@amec/webasset/preloader';
+import { initApp, saveSidebarSnapshot } from './utils';
 
 export const appReady = (window.appReady = initApp().catch((error) => {
     console.error(error);
     return false;
 }));
 
-$(document).on('click', '.mainmenu', function () {
-    const m = $('.mainmenu').length;
-    $('.mainmenu').map((i, el) => {
-        $(el).find('details').removeAttr('open');
-    });
+$(document).on('click', '.mainmenu > details > summary', function () {
+    const currentDetails = $(this).parent('details');
+    $('.mainmenu > details').not(currentDetails).removeAttr('open');
 });
 
 $(document).on('click', '#mastermenu-close', function () {
@@ -25,10 +24,14 @@ const startNavProgress = () => {
     bar.classList.add('is-loading');
 };
 
-const resetNavProgress = () => {
+const resetNavProgress = (event) => {
     const bar = document.getElementById('nav-progress-bar');
-    if (!bar) return;
-    bar.classList.remove('is-loading', 'is-done');
+    if (bar) {
+        bar.classList.remove('is-loading', 'is-done');
+    }
+    if (event?.persisted && $('#preload').length) {
+        showLoader({ show: false });
+    }
 };
 
 window.addEventListener('pageshow', resetNavProgress);
@@ -64,6 +67,9 @@ $(document).on('click', 'a[href]', function (e) {
             dest.href !== window.location.href
         ) {
             startNavProgress();
+            if ($(this).closest('#sidebar-menu').length) {
+                showLoader();
+            }
         }
     } catch {
         // Ignore malformed URLs
@@ -77,6 +83,7 @@ $(document).on('click', '#sidebarToggle', function () {
             'sidebar-collapsed',
             isCollapsed,
         );
+        saveSidebarSnapshot();
     }, 0);
 });
 
