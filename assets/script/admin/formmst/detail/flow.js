@@ -9,6 +9,7 @@ import { updateFlowMaster } from '../data';
 import {
     cloneStep,
     escapeHtml,
+    extractApiErrorMessage,
     flowState,
     getStepCode,
     getStepName,
@@ -237,7 +238,7 @@ export function buildFlowPayload(step, overrides = {}) {
         CSTEPNEXTNO: String(
             merged.CSTEPNEXTNO ?? flowState.terminalNextNo,
         ).trim(),
-        VPOSNO: merged.VPOSNO || null,
+        VPOSNO: merged.VPOSNO || '',
         VAPVNO: merged.VAPVNO || 'SYSTEM',
         VAPVORGNO: merged.VAPVORGNO || null,
         VURL: merged.VURL || '',
@@ -658,7 +659,7 @@ export async function saveFlowOrder($btn) {
     } catch (error) {
         console.error(error);
         showErrorMessage(
-            error?.responseJSON?.message || 'Failed to save approval sequence',
+            extractApiErrorMessage(error, 'Failed to save approval sequence'),
         );
     } finally {
         $btn.prop('disabled', false);

@@ -1,10 +1,14 @@
 import $ from 'jquery';
+import select2 from 'select2';
 import { setSelect2 } from '@amec/webasset/select2';
-import { setDatePicker } from '@amec/webasset/flatpickr';
+import { setDatePicker, setDatefpk } from '@amec/webasset/flatpickr';
 import { showLoader } from '@amec/webasset/preloader';
 import { fetchMasterData, fetchDraftById, saveDraft, submitContract } from './data.js';
 import { DEFAULT_CONTRACT_TYPES, DEFAULT_COMPANY_ROLES, calculateContractTermText, bindPageTransitionLoader } from './shared.js';
 
+select2();
+
+let startDatePicker = null;
 let endDatePicker = null;
 
 function toggleDelegationFields() {
@@ -54,7 +58,8 @@ async function initFormPlugins() {
     await setSelect2({
         element: '#reg-contract-type',
         placeholder: '-- เลือกประเภทสัญญา --',
-        allowClear: true,
+        clear: true,
+        emptyValue: true,
         width: '100%',
         data: typeOptions,
     });
@@ -62,7 +67,8 @@ async function initFormPlugins() {
     await setSelect2({
         element: '#reg-party',
         placeholder: '-- เลือกคู่สัญญา --',
-        allowClear: true,
+        clear: true,
+        emptyValue: true,
         width: '100%',
         data: partyOptions,
     });
@@ -70,36 +76,41 @@ async function initFormPlugins() {
     await setSelect2({
         element: '#reg-company-role',
         placeholder: '-- เลือกสถานะบริษัท --',
-        allowClear: true,
+        clear: true,
+        emptyValue: true,
         width: '100%',
         data: roleOptions,
     });
 
     await setSelect2({
         element: '#reg-signed-status',
-        minimumResultsForSearch: Infinity,
-        allowClear: false,
+        disableSearch: true,
+        clear: false,
+        emptyValue: false,
         width: '100%',
     });
 
     await setSelect2({
         element: '#reg-auth-sign',
-        minimumResultsForSearch: Infinity,
-        allowClear: false,
+        disableSearch: true,
+        clear: false,
+        emptyValue: false,
         width: '100%',
     });
 
     await setSelect2({
         element: '#reg-renewal',
-        minimumResultsForSearch: Infinity,
-        allowClear: false,
+        disableSearch: true,
+        clear: false,
+        emptyValue: false,
         width: '100%',
     });
 
     await setSelect2({
         element: '#reg-elec-copy',
-        minimumResultsForSearch: Infinity,
-        allowClear: false,
+        disableSearch: true,
+        clear: false,
+        emptyValue: false,
         width: '100%',
     });
 
@@ -112,7 +123,7 @@ async function initFormPlugins() {
 
     setDatePicker({ element: '#reg-delegate-date', ...dateOpts });
     setDatePicker({ element: '#reg-signing-date', ...dateOpts });
-    setDatePicker({
+    startDatePicker = setDatePicker({
         element: '#reg-start-date',
         ...dateOpts,
         onChange: () => updateContractTerm(),
@@ -134,6 +145,19 @@ async function loadDraftIfPresent() {
         $('#reg-contract-type').val(draft.contract_type_id || '').trigger('change');
         $('#reg-party').val(draft.party_id || '').trigger('change');
         $('#reg-company-role').val(draft.company_role_id || '').trigger('change');
+        if (draft.signed_status) $('#reg-signed-status').val(draft.signed_status).trigger('change');
+        if (draft.auth_sign_type) $('#reg-auth-sign').val(draft.auth_sign_type).trigger('change');
+        if (draft.renewal_type) $('#reg-renewal').val(draft.renewal_type).trigger('change');
+        if (draft.has_elec_copy) $('#reg-elec-copy').val(draft.has_elec_copy).trigger('change');
+        if (draft.delegate_date) setDatefpk({ element: '#reg-delegate-date', date: draft.delegate_date });
+        if (draft.signing_date) setDatefpk({ element: '#reg-signing-date', date: draft.signing_date });
+        if (draft.start_date) setDatefpk({ element: '#reg-start-date', date: draft.start_date });
+        if (draft.is_no_end_date === 'Y') {
+            $('#reg-no-end-date').prop('checked', true);
+        } else if (draft.end_date) {
+            setDatefpk({ element: '#reg-end-date', date: draft.end_date });
+        }
+        updateContractTerm();
         $('#reg-owner-name').val(draft.owner_name || '');
         $('#reg-owner-org').val(draft.owner_org_name || '');
         $('#reg-description').val(draft.description || '');
@@ -169,6 +193,12 @@ $(async function () {
 
     $('#contract-register-form').on('submit', async function (e) {
         e.preventDefault();
+        if (!$('#reg-start-date').val()) {
+            window.alert('กรุณาระบุ Starting Date (วันที่เริ่มมีผล)');
+            const fp = Array.isArray(startDatePicker) ? startDatePicker[0] : startDatePicker;
+            fp?.altInput?.focus();
+            return;
+        }
         const fd = new FormData(this);
         try {
             await submitContract(fd);

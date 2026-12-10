@@ -53,3 +53,21 @@ export function getStepName(step) {
         String(step?.STEPMST?.VNAME ?? '').trim() || `Step ${getStepCode(step)}`
     );
 }
+
+export function extractApiErrorMessage(error, fallback = 'An error occurred.') {
+    const raw = error?.responseJSON?.message ?? error?.message;
+    if (!raw) return fallback;
+    if (typeof raw === 'string') return raw;
+    if (Array.isArray(raw)) {
+        const parts = raw
+            .flatMap((item) => {
+                if (typeof item === 'string') return [item];
+                if (Array.isArray(item?.message)) return item.message;
+                if (typeof item?.message === 'string') return [item.message];
+                return [];
+            })
+            .filter(Boolean);
+        return parts.length > 0 ? parts.join(', ') : fallback;
+    }
+    return fallback;
+}

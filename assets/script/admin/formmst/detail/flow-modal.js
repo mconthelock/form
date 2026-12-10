@@ -6,7 +6,13 @@ import {
     deleteFlowMaster,
     getStepMaster,
 } from '../data';
-import { escapeHtml, flowState, getStepCode, getStepName } from './state';
+import {
+    escapeHtml,
+    extractApiErrorMessage,
+    flowState,
+    getStepCode,
+    getStepName,
+} from './state';
 import {
     buildFlowPayload,
     isOrderDirty,
@@ -403,7 +409,7 @@ export async function submitFlowStepForm() {
     } catch (error) {
         console.error(error);
         errorEl.text(
-            error?.responseJSON?.message || 'Failed to save flow step.',
+            extractApiErrorMessage(error, 'Failed to save flow step.'),
         );
     } finally {
         saveBtn.prop('disabled', false);
@@ -450,7 +456,7 @@ export async function confirmDeleteFlowStep($btn) {
     } catch (error) {
         console.error(error);
         showErrorMessage(
-            error?.responseJSON?.message || 'Failed to delete flow step',
+            extractApiErrorMessage(error, 'Failed to delete flow step'),
         );
     } finally {
         $btn.prop('disabled', false);
