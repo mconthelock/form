@@ -13,6 +13,7 @@ import { getOrganizations, getFormAuthen } from '../../service';
 import { setFormNo, updateFormAuthen } from './data';
 
 var table;
+var currentFormNo = null;
 select2();
 $(document).ready(async function (e) {
     try {
@@ -138,6 +139,7 @@ async function reloadTable() {
     if (formno === null) {
         throw new Error('Form Master not found');
     }
+    currentFormNo = formno;
 
     const data = await getFormAuthen(formno.nno, formno.orgno, formno.cyear);
     const dataFiltered = data.filter((item) => item.SPOSCODE != '80');
@@ -268,14 +270,63 @@ async function createTableOption(data) {
     table = await createTable(opt);
 }
 
+$(document).on(
+    'change',
+    '#table input[type="radio"][name^="auth-"]',
+    async function () {
+        const radio = $(this);
+        const rowEl = radio.closest('tr');
+        const dtRow = table.row(rowEl);
+        const rowData = dtRow.data();
+        const empNo = rowData?.SEMPNO;
+        const role = radio.val();
+        const prevRole = rowData?.auth?.[0]?.CAUTHNO || '003';
+
+        if (!empNo || !role) {
+            return;
+        }
+
+        try {
+            const formno = currentFormNo || (await setFormNo());
+            if (!formno) {
+                throw new Error('Form Master not found');
+            }
+
+            await updateFormAuthen({
+                NFRMNO: formno.nno,
+                VORGNO: formno.orgno,
+                CYEAR: formno.cyear,
+                VEMPNO: empNo,
+                CAUTHNO: role,
+            });
+
+            dtRow.data({
+                ...rowData,
+                auth: [{ CAUTHNO: role }],
+            });
+        } catch (err) {
+            console.error(err);
+            $(`input[name="auth-${empNo}"][value="${prevRole}"]`).prop(
+                'checked',
+                true,
+            );
+            showErrorMessage(err);
+        }
+    },
+);
+
 $(document).on('click', '.check-all', async function () {
     try {
         await showLoader({ show: true });
         const id = Number($(this).data('id'));
         const role = id === 1 ? '001' : id === 2 ? '002' : '003';
-        const no = $('#form-authen-data').data('no');
-        const vorg = $('#form-authen-data').data('org');
-        const cyear = $('#form-authen-data').data('cyear');
+        const formno = currentFormNo || (await setFormNo());
+        if (!formno) {
+            throw new Error('Form Master not found');
+        }
+        const no = formno.nno;
+        const vorg = formno.orgno;
+        const cyear = formno.cyear;
 
         const rowIndexes = table
             .rows({ page: 'all', search: 'applied' })

@@ -44,16 +44,25 @@ trait formmst{
 
     private function setFormProp($name){
         $data = [];
-        $form = $this->getFormMasterByVaname($name);
-        if(!empty($form)){
-            // $_GET keys are case-sensitive in PHP, normalize to lowercase before reading
-            $get = array_change_key_case($_GET, CASE_LOWER);
+        // $_GET keys are case-sensitive in PHP, normalize to lowercase before reading
+        $get = array_change_key_case($_GET, CASE_LOWER);
+        $hasGetKey = !empty($get['no']) && !empty($get['orgno']) && !empty($get['y']);
+
+        $formData = [];
+        if (!$hasGetKey) {
+            $form = $this->getFormMasterByVaname($name);
+            if (!empty($form['data']) && is_array($form['data'])) {
+                $formData = $form['data'];
+            }
+        }
+
+        if ($hasGetKey || !empty($formData)) {
             $data = [
-                'NFRMNO' => isset($get['no']) ? $get['no'] : $form['data']['NNO'],
-                'VORGNO' => isset($get['orgNo']) ? $get['orgNo'] : $form['data']['VORGNO'],
-                'CYEAR'  => isset($get['y']) ? $get['y'] : $form['data']['CYEAR'],
-                'CYEAR2' => isset($get['y2']) ? $get['y2'] : date('Y'),
-                'NRUNNO' => isset($get['runno']) ? $get['runno'] : 0,
+                'NFRMNO' => !empty($get['no']) ? $get['no'] : ($formData['NNO'] ?? null),
+                'VORGNO' => !empty($get['orgno']) ? $get['orgno'] : ($formData['VORGNO'] ?? null),
+                'CYEAR'  => !empty($get['y']) ? $get['y'] : ($formData['CYEAR'] ?? null),
+                'CYEAR2' => isset($get['y2']) && $get['y2'] !== '' ? $get['y2'] : date('Y'),
+                'NRUNNO' => isset($get['runno']) && $get['runno'] !== '' ? $get['runno'] : 0,
                 'EMPNO'  => isset($get['empno']) ? $get['empno'] : '',
             ];
         }
