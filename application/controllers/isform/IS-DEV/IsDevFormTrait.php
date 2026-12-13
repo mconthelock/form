@@ -41,6 +41,8 @@ trait IsDevFormTrait {
         $data['DEBUGGER'] = $this->debug ?? false;
         $data['CATEGORY'] = $this->category ?? 2;
         $data['PLANYEAR'] = date('Y');
+        $data['createScript'] = $this->createScript ?? 'devForm';
+        $data['viewScript'] = $this->viewScript ?? 'devFormView';
         if(empty($data)) throw new Exception("Error Processing Request", 1);
 
         $viewDir = $this->viewDir ?? 'isform/IS-DEV';
@@ -65,6 +67,7 @@ trait IsDevFormTrait {
         if(empty($data)) throw new Exception("Error Processing Request", 1);
 
         $viewDir = $this->viewDir ?? 'isform/IS-DEV';
+        $data['viewScript'] = $this->viewScript ?? 'devFormView';
         $data['mode'] = 2;
         $this->views("{$viewDir}/show", $data);
     }

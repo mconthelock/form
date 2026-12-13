@@ -495,6 +495,63 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             expect(postedBody).toContain('filename="workflow-diagram.pdf"');
             expect(postedBody).toContain('dummy-pdf-content');
         });
+
+        test('should include benefit and manhours details when total benefit is negative', async ({
+            page,
+        }) => {
+            let postedBody = '';
+
+            await page.route('**/form/is/is-dev/create', async (route) => {
+                postedBody = route.request().postData() || '';
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true, NRUNNO: 102 }),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/main?no=13&orgNo=050601&y=25&empno=24008`,
+            );
+            await expect(page.locator('#form-header-req .name')).toContainText(
+                MOCK_USERS['24008'].SNAME,
+            );
+
+            // Enter negative benefit (Present = 10, Future = 50 -> Subtotal = -40.00)
+            const benefitRow0 = page.locator('#table-benefit tbody tr').first();
+            await benefitRow0.locator('.present-cost').fill('10');
+            await benefitRow0.locator('.present-cost').dispatchEvent('change');
+            await benefitRow0.locator('.future-cost').fill('50');
+            await benefitRow0.locator('.future-cost').dispatchEvent('change');
+
+            // Enter negative labor (Position 40, Present = 10, Future = 30 -> -10,000 Baht / -10.00 KB)
+            const laborRow0 = page.locator('#table-labor tbody tr').first();
+            await laborRow0
+                .locator('.select-position')
+                .selectOption('40', { force: true });
+            await laborRow0.locator('.labor-present').fill('10');
+            await laborRow0.locator('.labor-present').dispatchEvent('change');
+            await laborRow0.locator('.labor-future').fill('30');
+            await laborRow0.locator('.labor-future').dispatchEvent('change');
+
+            await expect(
+                page.locator('#table-benefit tfoot .total-benefit'),
+            ).toHaveValue('-50.00');
+
+            const createResponsePromise = page.waitForResponse(
+                '**/form/is/is-dev/create',
+            );
+            await page.locator('#form-draft').click();
+            const response = await createResponsePromise;
+
+            expect(response.status()).toBe(200);
+            expect(postedBody).toContain('name="benefit[0][BENEFIT_TYPE]"');
+            expect(postedBody).toContain('name="benefit[0][BENEFIT_CURRENT]"\r\n\r\n10');
+            expect(postedBody).toContain('name="benefit[0][BENEFIT_AFTER]"\r\n\r\n50');
+            expect(postedBody).toContain('name="manhours[0][POSITION]"\r\n\r\n40');
+            expect(postedBody).toContain('name="manhours[0][HOURS_PRESENT]"\r\n\r\n10');
+            expect(postedBody).toContain('name="manhours[0][HOURS_AFTER]"\r\n\r\n30');
+        });
     });
 
     test.describe('Show Mode: main() with NRUNNO and show()', () => {

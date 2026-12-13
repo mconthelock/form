@@ -1,6 +1,13 @@
 import dayjs from 'dayjs';
 import { showMessage } from '@amec/webasset/utils';
-import { addDeveloperIsDev, deleteDeveloperIsDev } from './data.js';
+import {
+    addDeveloperIsDev,
+    deleteDeveloperIsDev,
+    autoCreateForm2FromForm1,
+    getForm2ByForm1,
+    autoCreateForm3FromForm1,
+    getForm3ByForm1,
+} from './data.js';
 import {
     TARGET_APPROVER_DEPT,
     escapeHtml,
@@ -16,9 +23,147 @@ const FEEDBACK_SEL = '#step01-dev-feedback';
 
 let devAssignState = {
     editable: false,
+    empNo: '',
     developers: [],
     candidates: [],
+    form2: null,
+    form3BySeq: {},
 };
+
+function buildForm2Url(f2, empNo) {
+    const base =
+        f2?.form?.formmst?.VFORMPAGE ||
+        `${window.location.origin}/form/isform/FORM-2/form/main`;
+    const sep = base.includes('?') ? '&' : '?';
+    const empParam = empNo ? `&empno=${encodeURIComponent(empNo)}` : '';
+    return `${base}${sep}no=${encodeURIComponent(f2.NFRMNO)}&orgNo=${encodeURIComponent(f2.VORGNO)}&y=${encodeURIComponent(f2.CYEAR)}&y2=${encodeURIComponent(f2.CYEAR2)}&runNo=${encodeURIComponent(f2.NRUNNO)}${empParam}`;
+}
+
+function renderForm2Banner() {
+    const f2 = devAssignState.form2;
+    const $banner = $('#form1-form2-banner');
+    if (!f2) {
+        $banner.addClass('hidden');
+        return;
+    }
+
+    const status = String(f2.STATUS ?? f2.form?.CST ?? '0');
+    const statusMap = {
+        0: { label: 'Draft (กำลังสรุป Spec)', cls: 'badge-warning' },
+        1: { label: 'Waiting Dual Sign-Off', cls: 'badge-info' },
+        2: { label: 'Spec Confirmed (Ready for Dev)', cls: 'badge-success' },
+        3: { label: 'Returned / Cancelled', cls: 'badge-error' },
+    };
+    const st = statusMap[status] || statusMap[0];
+    const vaname = f2.form?.formmst?.VANAME || 'IS-FORM2';
+    const runStr = String(f2.NRUNNO ?? '').padStart(6, '0');
+    const form2No = `${vaname}-${f2.CYEAR2}-${runStr}`;
+
+    $('#form1-form2-link')
+        .attr('href', buildForm2Url(f2, devAssignState.empNo))
+        .text(form2No);
+    $('#form1-form2-badge')
+        .attr('class', `badge badge-sm ${st.cls}`)
+        .text(st.label);
+
+    if (status === '2') {
+        const confirmedDate = formatPlanDate(f2.SPEC_CONFIRMED_DATE);
+        $('#form1-form2-desc').text(
+            `ยืนยัน Spec เรียบร้อยแล้ว (${confirmedDate}) และสร้าง FORM-3 สำหรับโปรแกรมเมอร์แล้ว`,
+        );
+    } else {
+        $('#form1-form2-desc').text(
+            'ระบบจะสร้าง FORM-3 อัตโนมัติเมื่อ User และ IS ยืนยัน Spec ใน FORM-2 ครบทั้ง 2 ฝั่ง',
+        );
+    }
+    $banner.removeClass('hidden');
+}
+
+function buildForm3Url(f3, empNo) {
+    const base =
+        f3?.form?.formmst?.VFORMPAGE ||
+        `${window.location.origin}/form/isform/FORM-3/form/main`;
+    const sep = base.includes('?') ? '&' : '?';
+    const empParam = empNo ? `&empno=${encodeURIComponent(empNo)}` : '';
+    return `${base}${sep}no=${encodeURIComponent(f3.NFRMNO)}&orgNo=${encodeURIComponent(f3.VORGNO)}&y=${encodeURIComponent(f3.CYEAR)}&y2=${encodeURIComponent(f3.CYEAR2)}&runNo=${encodeURIComponent(f3.NRUNNO)}${empParam}`;
+}
+
+function renderForm3Cell(seq) {
+    const f3 = devAssignState.form3BySeq[String(seq)];
+    if (!f3) {
+        const waitingMsg =
+            devAssignState.form2 && String(devAssignState.form2.STATUS) !== '2'
+                ? 'รอสรุป Spec (FORM-2)'
+                : 'ยังไม่มี FORM-3';
+        return `<td class="text-center text-gray-400 text-xs">${escapeHtml(waitingMsg)}</td>`;
+    }
+    const cst = String(f3.form?.CST ?? f3.STATUS ?? '0');
+    const statusMap = {
+        0: { label: 'Draft', cls: 'badge-warning' },
+        1: { label: 'In Progress', cls: 'badge-info' },
+        2: { label: 'Approved', cls: 'badge-success' },
+        3: { label: 'Rejected', cls: 'badge-error' },
+    };
+    const st = statusMap[cst] || { label: 'Draft', cls: 'badge-ghost' };
+    const vaname = f3.form?.formmst?.VANAME || 'IS-FORM3';
+    const runStr = String(f3.NRUNNO ?? '').padStart(6, '0');
+    const formNo = `${vaname}-${f3.CYEAR2}-${runStr}`;
+    const url = buildForm3Url(f3, devAssignState.empNo);
+    const totalHrs = Number(f3.TOTAL_PLAN_HOURS ?? 0);
+
+    return `<td class="text-center">
+        <div class="flex flex-col items-center gap-1">
+            <a href="${escapeHtml(url)}" target="_blank" rel="noopener"
+                class="link link-primary font-mono text-xs font-semibold">
+                ${escapeHtml(formNo)}
+            </a>
+            <div class="flex items-center gap-1">
+                <span class="badge badge-sm ${st.cls}">${escapeHtml(st.label)}</span>
+                <span class="text-xs text-gray-500 font-mono">${escapeHtml(totalHrs)}h</span>
+            </div>
+        </div>
+    </td>`;
+}
+
+async function refreshLinkedForms() {
+    const keys = getFormKeys({ numeric: true });
+    const refPayload = {
+        REF_NFRMNO: keys.NFRMNO,
+        REF_VORGNO: keys.VORGNO,
+        REF_CYEAR: keys.CYEAR,
+        REF_CYEAR2: keys.CYEAR2,
+        REF_NRUNNO: keys.NRUNNO,
+    };
+
+    try {
+        const f2List = await getForm2ByForm1(refPayload);
+        if (Array.isArray(f2List) && f2List.length > 0) {
+            devAssignState.form2 =
+                f2List.find((item) => String(item.form?.CST) !== '3') || f2List[0];
+        } else {
+            devAssignState.form2 = null;
+        }
+    } catch (err) {
+        console.warn('Unable to load linked IS-FORM2 record:', err);
+    }
+
+    try {
+        const list = await getForm3ByForm1(refPayload);
+        const map = {};
+        if (Array.isArray(list)) {
+            list.forEach((item) => {
+                const key = String(item.REF_DEV_SEQ ?? '');
+                if (!key) return;
+                if (!map[key] || String(item.form?.CST) !== '3') {
+                    map[key] = item;
+                }
+            });
+        }
+        devAssignState.form3BySeq = map;
+    } catch (err) {
+        console.warn('Unable to load linked IS-FORM3 records:', err);
+    }
+}
 
 function formatPlanDate(value) {
     if (!value) return '-';
@@ -34,7 +179,7 @@ function renderDeveloperTable() {
     $('#step01-dev-count').text(`${devs.length} คน`);
 
     if (devs.length === 0) {
-        const colspan = devAssignState.editable ? 7 : 6;
+        const colspan = devAssignState.editable ? 8 : 7;
         $tbody.html(
             `<tr><td colspan="${colspan}" class="text-center py-4 text-gray-400">ยังไม่มีการกำหนดผู้รับผิดชอบ (IS-Developer)</td></tr>`,
         );
@@ -66,6 +211,7 @@ function renderDeveloperTable() {
             <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANSTART))}</td>
             <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANEND))}</td>
             <td class="text-right font-mono">${escapeHtml(Number.isFinite(planTime) ? planTime : '-')}</td>
+            ${renderForm3Cell(seq)}
             ${actionCell}
         </tr>`;
     });
@@ -91,7 +237,14 @@ export async function initDeveloperAssignment(row, empNo) {
     const isEditable = isApprover && isCextdata01;
     const developers = Array.isArray(row.developers) ? [...row.developers] : [];
 
-    devAssignState = { editable: isEditable, developers, candidates: [] };
+    devAssignState = {
+        editable: isEditable,
+        empNo: String(empNo ?? '').trim(),
+        developers,
+        candidates: [],
+        form2: null,
+        form3BySeq: {},
+    };
 
     if (!isEditable && developers.length === 0) {
         $('#step01-developer-section').addClass('hidden');
@@ -126,6 +279,8 @@ export async function initDeveloperAssignment(row, empNo) {
         );
     }
 
+    await refreshLinkedForms();
+    renderForm2Banner();
     renderDeveloperTable();
 
     $(document)
@@ -200,6 +355,46 @@ export async function initDeveloperAssignment(row, empNo) {
                         ? created
                         : { ...payload, info: candidate || null };
                 devAssignState.developers.push(record);
+
+                // Flow: FORM-1 (Assign Dev) -> Auto-create FORM-2 (Draft Spec Confirmation)
+                // If FORM-2 is already Spec Confirmed (STATUS === 2), also auto-create FORM-3 for this new developer
+                let flowNotice = '';
+                try {
+                    const keys = getFormKeys({ numeric: true });
+                    const refPayload = {
+                        REF_NFRMNO: keys.NFRMNO,
+                        REF_VORGNO: keys.VORGNO,
+                        REF_CYEAR: keys.CYEAR,
+                        REF_CYEAR2: keys.CYEAR2,
+                        REF_NRUNNO: keys.NRUNNO,
+                        APPROVER_EMPNO: devAssignState.empNo,
+                        CREATED_BY: devAssignState.empNo,
+                    };
+
+                    if (
+                        devAssignState.form2 &&
+                        String(devAssignState.form2.STATUS) === '2'
+                    ) {
+                        await autoCreateForm3FromForm1({
+                            ...refPayload,
+                            REF_DEV_SEQ: payload.DEV_SEQ,
+                        });
+                        flowNotice =
+                            ' และสร้าง FORM-3 (Draft) อัตโนมัติเรียบร้อยแล้ว';
+                    } else {
+                        const f2Res = await autoCreateForm2FromForm1(refPayload);
+                        flowNotice = f2Res?.idempotent
+                            ? ' (เชื่อมกับ FORM-2 ที่สร้างไว้แล้ว)'
+                            : ' และสร้าง FORM-2 (Draft) สำหรับสรุป Spec อัตโนมัติเรียบร้อยแล้ว';
+                    }
+                    await refreshLinkedForms();
+                    renderForm2Banner();
+                } catch (flowErr) {
+                    console.error('Auto-create IS-FORM2/3 failed:', flowErr);
+                    flowNotice =
+                        ' (ไม่สามารถสร้าง FORM-2/FORM-3 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล FORMMST)';
+                }
+
                 renderDeveloperTable();
 
                 $(
@@ -207,10 +402,13 @@ export async function initDeveloperAssignment(row, empNo) {
                 ).val('');
                 setFeedback(
                     FEEDBACK_SEL,
-                    'เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว',
+                    `เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว${flowNotice}`,
                     'success',
                 );
-                await showMessage('เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว', 'success');
+                await showMessage(
+                    `เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว${flowNotice}`,
+                    'success',
+                );
             } catch (err) {
                 console.error('Error adding developer:', err);
                 setFeedback(

@@ -58,6 +58,25 @@
 
     <div id="step01-dev-feedback" role="status" aria-live="polite" class="hidden text-sm"></div>
 
+    {{-- Linked FORM-2 Specification Confirmation Status Banner --}}
+    <div id="form1-form2-banner"
+        class="hidden flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-blue-50 border border-blue-200 text-sm">
+        <div class="flex items-center gap-3">
+            <i class="fi fi-rr-document-signed text-blue-700 text-lg"></i>
+            <div>
+                <div class="font-semibold text-gray-800">
+                    FORM-2 Specification Confirmation:
+                    <a id="form1-form2-link" href="#" target="_blank" rel="noopener"
+                        class="link link-primary font-mono ml-1">-</a>
+                </div>
+                <div id="form1-form2-desc" class="text-xs text-gray-600">
+                    ระบบจะสร้าง FORM-3 อัตโนมัติเมื่อ User และ IS ยืนยัน Spec ใน FORM-2 ครบทั้ง 2 ฝั่ง
+                </div>
+            </div>
+        </div>
+        <span id="form1-form2-badge" class="badge badge-sm badge-warning">Draft</span>
+    </div>
+
     <div class="overflow-x-auto border border-gray-300">
         <table id="table-dev-assignment" class="table table-sm w-full text-sm">
             <thead class="bg-gray-100 text-gray-700 font-mono text-xs uppercase">
@@ -68,6 +87,7 @@
                     <th class="w-32 text-center">Plan Start</th>
                     <th class="w-32 text-center">Plan End</th>
                     <th class="w-32 text-right">Plan Time (Hrs)</th>
+                    <th class="w-52 text-center">FORM-3 Schedule</th>
                     <th class="dev-action-col hidden w-20 text-center">Action</th>
                 </tr>
             </thead>

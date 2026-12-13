@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const BASE_URL = process.env.APP_ENV || 'http://localhost:8080/form';
+const BASE_URL = process.env.APP_ENV || 'http://localhost:8082/form';
 
 const MOCK_USERS = {
     24008: {
@@ -146,16 +146,19 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                 MOCK_USERS['24008'].SNAME,
             );
 
-            await expect(page.locator('input.request-type[value="1"]')).toBeVisible();
-            await expect(page.locator('input.request-type[value="2"]')).toBeVisible();
+            await expect(page.locator('input.job-type[value="1"]')).toBeVisible();
+            await expect(page.locator('input.job-type[value="2"]')).toBeVisible();
             await expect(
-                page.locator('input.request-type[value="3"]').locator('..'),
+                page.locator('input.job-type[value="3"]').locator('..'),
             ).toBeHidden();
             await expect(
-                page.locator('input.request-type[value="4"]').locator('..'),
+                page.locator('input.job-type[value="3"]'),
+            ).toBeDisabled();
+            await expect(
+                page.locator('input.job-type[value="4"]').locator('..'),
             ).toBeHidden();
             await expect(
-                page.locator('input.request-type[value="5"]').locator('..'),
+                page.locator('input.job-type[value="5"]').locator('..'),
             ).toBeHidden();
         });
 
@@ -182,9 +185,9 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                 MOCK_USERS['24008'].SNAME,
             );
 
-            await page.locator('input.request-type[value="1"]').check();
+            await page.locator('input.job-type[value="1"]').check();
             await page
-                .locator('input[name="program_name"]')
+                .locator('input[name="system_name"]')
                 .fill('Annual Dev Plan Portal');
             await page
                 .locator('input[name="title"]')
@@ -291,7 +294,7 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
             );
 
             await page
-                .locator('input[name="program_name"]')
+                .locator('input[name="system_name"]')
                 .fill('Annual Draft System');
             await page.locator('input[name="title"]').fill('Annual Draft Title');
 

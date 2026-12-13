@@ -79,6 +79,10 @@ export function initDevCreateForm(options = {}) {
         options.maxRequestType !== undefined && options.maxRequestType !== null
             ? Number(options.maxRequestType)
             : null;
+    const fixedCategory =
+        options.fixedCategory !== undefined && options.fixedCategory !== null
+            ? String(options.fixedCategory)
+            : null;
 
     $(document).ready(async function () {
         const mode = $('#MODE').val();
@@ -97,10 +101,15 @@ export function initDevCreateForm(options = {}) {
             },
         );
 
+        if (fixedCategory !== null) {
+            $('[data-map="CATEGORY"]').val(fixedCategory);
+        }
+
         if (maxRequestType !== null && Number.isFinite(maxRequestType)) {
             $('.job-type').each(function () {
                 const value = Number($(this).val());
                 if (value > maxRequestType) {
+                    $(this).prop('disabled', true);
                     $(this).closest('li').addClass('hidden');
                 }
             });
@@ -139,7 +148,7 @@ export function initDevCreateForm(options = {}) {
         await renderBenefitTable({ readonly: false });
 
         if (mode == '2' || nrunno > 0) {
-            await initEditForm();
+            await initEditForm({ fixedCategory, maxRequestType });
         } else {
             await initLaborTable({ readonly: false, data: [null] });
             await initInvestmentTable({ readonly: false, data: [null] });
@@ -334,7 +343,7 @@ export function initDevCreateForm(options = {}) {
     });
 }
 
-async function initEditForm() {
+async function initEditForm({ fixedCategory = null, maxRequestType = null } = {}) {
     const data = await getFormIsDev(getFormQueryPayload());
     if (!data || !data[0]) {
         await initLaborTable({ readonly: false, data: [null] });
@@ -344,7 +353,9 @@ async function initEditForm() {
     const res = data[0];
     // Requester & Input By Info
     await renderFormHeaderAndInfo(res, { editableReq: true });
-    if (res.CATEGORY !== undefined) {
+    if (fixedCategory !== null) {
+        $('[data-map="CATEGORY"]').val(fixedCategory);
+    } else if (res.CATEGORY !== undefined) {
         $('[data-map="CATEGORY"]').val(res.CATEGORY);
     }
     if (res.PLANYEAR !== undefined) {
@@ -354,10 +365,16 @@ async function initEditForm() {
     // Request Type
     const jobType = res.JOBTYPE;
     if (jobType !== undefined && jobType !== null && jobType !== '') {
-        const radio = $(`.job-type[value="${jobType}"]`);
-        if (radio.length) {
-            radio.prop('checked', true);
-            toggleRoiSection(jobType);
+        const isAllowedJobType =
+            maxRequestType === null ||
+            !Number.isFinite(maxRequestType) ||
+            Number(jobType) <= maxRequestType;
+        if (isAllowedJobType) {
+            const radio = $(`.job-type[value="${jobType}"]`);
+            if (radio.length) {
+                radio.prop('checked', true);
+                toggleRoiSection(jobType);
+            }
         }
     }
 
@@ -476,7 +493,7 @@ async function handleSubmitForm() {
         return;
     }
     //Verify ROI form
-    if ($('.request-type:checked').val() < 3) {
+    if (intVal($('.job-type:checked').val()) < 3) {
         const roiValid = await verifyROI(form);
         if (!roiValid) {
             return;
@@ -636,8 +653,8 @@ async function formData(draft = false) {
     formData.append('SYSTEM_TYPE', $('#as400').is(':checked') ? '1' : '2');
     if ($('#as400').is(':checked')) formData.append('AS400', '1');
     if ($('#windows').is(':checked')) formData.append('WINDOWS', '1');
-    if (intVal($('.total-benefit').val()) > 0) collectBenefitData(formData);
-    if (intVal($('.total-labor').val()) > 0) collectLaborData(formData);
+    collectBenefitData(formData);
+    collectLaborData(formData);
     if (intVal($('#total-investment-cost').val()) > 0)
         collectInvestmentData(formData);
     if ($('.attachments').length > 0 || deletedFileIds.size > 0) {

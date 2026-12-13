@@ -185,10 +185,20 @@ export function fillBenefitTable(benefits = []) {
 }
 
 export function collectBenefitData(formData) {
+    let hasBenefitData = false;
+    $('#table-benefit tbody tr').each(function () {
+        const present = intVal($(this).find('.present-cost').val()) || 0;
+        const future = intVal($(this).find('.future-cost').val()) || 0;
+        if (present !== 0 || future !== 0) {
+            hasBenefitData = true;
+            return false;
+        }
+    });
+    if (!hasBenefitData) return;
+
     let i = 0;
     $('#table-benefit tbody tr').each(function () {
         const $row = $(this);
-        //if (intVal($row.find('.subtotal-cost').val()) <= 0) return;
         const benefitId = $row.data('benefit-id') ?? $row.index();
         formData.append(`benefit[${i}][BENEFIT_TYPE]`, benefitId);
         formData.append(
@@ -340,6 +350,38 @@ export async function addDeveloperIsDev(data) {
 export async function deleteDeveloperIsDev(data) {
     return postAjax({
         url: `${process.env.APP_API}/form/is/is-dev/assignment/delete`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+    });
+}
+
+export async function autoCreateForm2FromForm1(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-form2/auto-create`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+    });
+}
+
+export async function getForm2ByForm1(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-form2/by-form1`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+    });
+}
+
+export async function autoCreateForm3FromForm1(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-form3/auto-create`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+    });
+}
+
+export async function getForm3ByForm1(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-form3/by-form1`,
         contentType: 'application/json',
         data: JSON.stringify(data),
     });

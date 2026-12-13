@@ -48,10 +48,19 @@ module.exports = {
     //IS-DEV: Development Form
     devForm: './assets/script/isform/IS-DEV/index.js',
     devFormView: './assets/script/isform/IS-DEV/view.js',
+    devFormReport: './assets/script/isform/IS-DEV/report/index.js',
 
     //FORM-1: Annual Development Form
     annualForm: './assets/script/isform/FORM-1/index.js',
     annualFormView: './assets/script/isform/FORM-1/view.js',
+
+    //FORM-2: Specification Confirmation
+    form2Edit: './assets/script/isform/FORM-2/index.js',
+    form2View: './assets/script/isform/FORM-2/view.js',
+
+    //FORM-3: Programmer Work Schedule
+    form3Edit: './assets/script/isform/FORM-3/index.js',
+    form3View: './assets/script/isform/FORM-3/view.js',
 
     //IS-UAT: User Acceptance Testing
     uatForm: './assets/script/isform/IS-UAT/index.js',

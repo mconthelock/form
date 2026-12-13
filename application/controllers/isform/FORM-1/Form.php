@@ -12,12 +12,16 @@ class Form extends MY_Controller{
     protected $formname;
     protected $category;
     protected $viewDir;
+    protected $createScript;
+    protected $viewScript;
 
     public function __construct(){
         parent::__construct();
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-FORM1';
         $this->category = 1;
-        $this->viewDir = 'isform/FORM-1';
+        $this->viewDir = 'isform/IS-DEV';
+        $this->createScript = 'annualForm';
+        $this->viewScript = 'annualFormView';
     }
 }

@@ -243,23 +243,19 @@ export function collectLaborData(formData) {
     let i = 0;
     $('#table-labor tbody tr').each(function () {
         const $row = $(this);
-        //if (intVal($row.find('.labor-total').val()) <= 0) return;
-        formData.append(
-            `manhours[${i}][POSITION]`,
-            $row.find('.select-position').val(),
-        );
+        const position = $row.find('.select-position').val();
+        if (!position) return;
+        const present = intVal($row.find('.labor-present').val()) || 0;
+        const future = intVal($row.find('.labor-future').val()) || 0;
+        if (present === 0 && future === 0) return;
+
+        formData.append(`manhours[${i}][POSITION]`, position);
         formData.append(
             `manhours[${i}][COST]`,
             intVal($row.find('.labor-cost').val()) || 0,
         );
-        formData.append(
-            `manhours[${i}][HOURS_PRESENT]`,
-            intVal($row.find('.labor-present').val()) || 0,
-        );
-        formData.append(
-            `manhours[${i}][HOURS_AFTER]`,
-            intVal($row.find('.labor-future').val()) || 0,
-        );
+        formData.append(`manhours[${i}][HOURS_PRESENT]`, present);
+        formData.append(`manhours[${i}][HOURS_AFTER]`, future);
         i++;
     });
 }

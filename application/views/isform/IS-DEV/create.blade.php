@@ -41,5 +41,5 @@
 @endsection
 
 @section('scripts')
-    <script src="{{ $_ENV['APP_JS'] }}/devForm.js?ver={{ $GLOBALS['version'] }}"></script>
+    <script src="{{ $_ENV['APP_JS'] }}/{{ $createScript ?? 'devForm' }}.js?ver={{ $GLOBALS['version'] }}"></script>
 @endsection
