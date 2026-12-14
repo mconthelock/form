@@ -23,5 +23,6 @@ class Form extends MY_Controller{
         $this->viewDir = 'isform/IS-DEV';
         $this->createScript = 'annualForm';
         $this->viewScript = 'annualFormView';
+        $this->debug = true;
     }
 }

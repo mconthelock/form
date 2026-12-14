@@ -15,6 +15,7 @@ class Form extends MY_Controller {
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-FORM3';
         $this->viewDir = 'isform/FORM-3';
+        $this->debug = true;
     }
 
     private function getForm3($condition = []) {
@@ -67,6 +68,7 @@ class Form extends MY_Controller {
         if (empty($data)) throw new Exception('Error Processing Request', 1);
 
         $data['mode'] = 1;
+        $data['DEBUGGER'] = $this->debug ?? false;
         if (isset($data['NRUNNO']) && (int)$data['NRUNNO'] !== 0) {
             $form = $this->getForm3($data);
             $forceEditMode = isset($_GET['mode']) && (string)$_GET['mode'] === '2';

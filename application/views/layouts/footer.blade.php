@@ -1,7 +1,6 @@
 <footer class="relative z-10 w-full bg-[#e5e7eb] text-[#333333] border-t border-slate-300 mt-auto">
     <div class="w-full px-6 md:px-8 py-5">
-        <div
-            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pb-4 border-b border-primary">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pb-4 border-b border-primary">
             <aside class="flex items-start gap-3">
                 <img src="{{ base_url() }}assets/images/icon_512.png" alt="Webflow Mitsubishi Elevator Asia Co., Ltd."
                     class="w-12 h-12 shrink-0 object-contain" />
@@ -19,7 +18,8 @@
             <nav class="space-y-1.5">
                 <div class="text-xs text-primary uppercase font-bold tracking-wider">Our Service</div>
                 <ul class="space-y-1 text-xs text-[#4b5563]">
-                    <li><a class="hover:text-primary hover:underline" href="{{ base_url() }}phone">AMEC Directory</a></li>
+                    <li><a class="hover:text-primary hover:underline" href="{{ base_url() }}phone"
+                            target="_blank">AMEC Directory</a></li>
                     <li><a class="hover:text-primary hover:underline"
                             href="https://amecoutlook.mitsubishielevatorasia.co.th/owa/" target="_blank">AMEC Outlook
                             (OWA)</a></li>

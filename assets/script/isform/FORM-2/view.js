@@ -6,7 +6,10 @@ import {
     escapeHtml,
     formatDateTime,
     getForm2Keys,
+    loadPositionOptions,
+    parsePermissionSpec,
     renderForm2Header,
+    renderPermissionPositions,
     renderReferenceForm1,
     renderAttachments,
     setButtonLoading,
@@ -16,13 +19,18 @@ import {
 
 let currentRow = null;
 
-function populateViewFields(row) {
+function populateViewFields(row, positionOptions = []) {
     $('#f2-scope-in-view').text(row.SCOPE_IN || '-');
     $('#f2-scope-out-view').text(row.SCOPE_OUT || '-');
     $('#f2-input-spec-view').text(row.INPUT_SPEC || '-');
     $('#f2-process-spec-view').text(row.PROCESS_SPEC || '-');
     $('#f2-output-spec-view').text(row.OUTPUT_SPEC || '-');
-    $('#f2-permission-spec-view').text(row.PERMISSION_SPEC || '-');
+    const { positionCodes, note } = parsePermissionSpec(row.PERMISSION_SPEC);
+    renderPermissionPositions(positionOptions, {
+        selectedCodes: positionCodes,
+        readonly: true,
+    });
+    $('#f2-permission-spec-view').text(note || '-');
     $('#f2-acceptance-view').text(row.ACCEPTANCE_CRITERIA || '-');
 
     $('.f2-readiness-chk').each(function () {
@@ -203,14 +211,17 @@ async function handleSignOff({ action, side }) {
 async function initViewPage() {
     const keys = getForm2Keys();
     const empNo = String($('#EMPNO').val() ?? '').trim();
-    const list = await searchForm2(keys);
+    const [list, positionOptions] = await Promise.all([
+        searchForm2(keys),
+        loadPositionOptions(),
+    ]);
     const row = Array.isArray(list) ? list[0] : list;
     if (!row) return;
 
     currentRow = row;
     await renderForm2Header(row);
     renderReferenceForm1(row, empNo);
-    populateViewFields(row);
+    populateViewFields(row, positionOptions);
     renderSignOffPanel(row, empNo);
     await renderLinkedForm3(row, empNo);
 

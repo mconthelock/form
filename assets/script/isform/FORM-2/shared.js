@@ -1,5 +1,10 @@
 import dayjs from 'dayjs';
-import { formHeader, formHeaderInfo } from '../../service';
+import { intVal } from '@amec/webasset/utils';
+import { formHeader, formHeaderInfo, getPositions } from '../../service';
+
+const PERMISSION_POS_PREFIX_RE =
+    /^\[POSITIONS:\s*([^\]]*)\][^\r\n]*(?:\r?\n)?/;
+let cachedPositions = null;
 
 export const DEFAULT_FORM2_MST = {
     VANAME: 'IS-FORM2',
@@ -104,8 +109,21 @@ export function renderReferenceForm1(row, empNo = '') {
 }
 
 export function updateChecklistProgress() {
-    const total = $('.f2-readiness-chk').length;
-    const checked = $('.f2-readiness-chk:checked').length;
+    const $checks = $('.f2-readiness-chk');
+    $checks.each(function () {
+        const checked = $(this).is(':checked');
+        $(this)
+            .siblings('.f2-readiness-icon')
+            .attr(
+                'class',
+                checked
+                    ? 'fi fi-rr-checkbox text-xl text-success f2-readiness-icon leading-none'
+                    : 'fi fi-rr-square text-xl text-gray-400 f2-readiness-icon leading-none',
+            );
+    });
+
+    const total = $checks.length;
+    const checked = $checks.filter(':checked').length;
     const $badge = $('#f2-checklist-progress');
     $badge.text(`${checked} / ${total}`);
     $badge.attr(
@@ -146,4 +164,169 @@ export function renderAttachments(files = [], { editable = false, onDelete } = {
                 if (Number.isFinite(id)) onDelete(id);
             });
     }
+}
+
+export async function loadPositionOptions() {
+    if (cachedPositions) return cachedPositions;
+    try {
+        const res = await getPositions();
+        const rawList = Array.isArray(res)
+            ? res
+            : Array.isArray(res?.data)
+              ? res.data
+              : [];
+        const seen = new Set();
+        const normalized = [];
+
+        for (const item of rawList) {
+            const code = String(item?.SPOSCODE ?? '').trim();
+            if (!code || seen.has(code)) continue;
+            seen.add(code);
+            const name = String(
+                item?.SPOSITION || item?.SPOSNAME || code,
+            ).trim();
+            normalized.push({ code, name });
+        }
+
+        normalized.sort((a, b) => {
+            const diff = intVal(a.code) - intVal(b.code);
+            return diff !== 0 ? diff : a.code.localeCompare(b.code);
+        });
+        cachedPositions = normalized;
+        return cachedPositions;
+    } catch (err) {
+        console.warn('Unable to load positions:', err);
+        return [];
+    }
+}
+
+export function parsePermissionSpec(raw) {
+    const text = String(raw ?? '');
+    const match = text.match(PERMISSION_POS_PREFIX_RE);
+    if (!match) {
+        return {
+            positionCodes: [],
+            note: text.trim(),
+        };
+    }
+
+    const positionCodes = match[1]
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+    const note = text.slice(match[0].length).trim();
+    return { positionCodes, note };
+}
+
+export function serializePermissionSpec(
+    positions = [],
+    selectedCodes = [],
+    note = '',
+) {
+    const cleanCodes = Array.from(
+        new Set(selectedCodes.map((c) => String(c ?? '').trim()).filter(Boolean)),
+    );
+    const cleanNote = String(note ?? '').trim();
+
+    if (cleanCodes.length === 0) return cleanNote;
+
+    const posMap = new Map(positions.map((p) => [String(p.code), p.name]));
+    const names = cleanCodes.map((code) => posMap.get(code) || code);
+    const header = `[POSITIONS: ${cleanCodes.join(',')}] ตำแหน่งที่เข้าใช้งานได้: ${names.join(', ')}`;
+    return cleanNote ? `${header}\n${cleanNote}` : header;
+}
+
+export function getSelectedPositionCodes() {
+    const codes = [];
+    $('.f2-pos-chk:checked').each(function () {
+        const val = String($(this).val() ?? '').trim();
+        if (val) codes.push(val);
+    });
+    return codes;
+}
+
+export function updatePositionCount() {
+    const total = $('.f2-pos-chk').length;
+    const checked = $('.f2-pos-chk:checked').length;
+    const $badge = $('#f2-permission-pos-count');
+    $badge.text(`${checked} / ${total} ตำแหน่ง`);
+    $badge.attr(
+        'class',
+        `badge badge-sm font-mono ${checked > 0 ? 'badge-primary' : 'badge-ghost'}`,
+    );
+
+    $('#btn-f2-pos-select-all').prop('disabled', total === 0 || checked === total);
+    $('#btn-f2-pos-unselect-all').prop('disabled', checked === 0);
+}
+
+export function renderPermissionPositions(
+    positions = [],
+    { selectedCodes = [], readonly = false } = {},
+) {
+    const $container = $('#f2-permission-positions');
+    if ($container.length === 0) return;
+
+    const selectedSet = new Set(selectedCodes.map((c) => String(c).trim()));
+
+    if (!Array.isArray(positions) || positions.length === 0) {
+        if (selectedSet.size > 0) {
+            const badges = Array.from(selectedSet)
+                .map(
+                    (code) =>
+                        `<span class="badge badge-sm badge-outline px-2 py-2.5">${escapeHtml(code)}</span>`,
+                )
+                .join('');
+            $container.html(
+                `<div class="col-span-full flex flex-wrap gap-2">${badges}</div>`,
+            );
+        } else {
+            $container.html(
+                '<span class="col-span-full text-gray-400">ไม่พบข้อมูลตำแหน่ง</span>',
+            );
+        }
+        updatePositionCount();
+        return;
+    }
+
+    const html = positions
+        .map((pos) => {
+            const checked = selectedSet.has(pos.code) ? ' checked' : '';
+            const disabled = readonly ? ' disabled' : '';
+            const cursorCls = readonly ? 'cursor-default' : 'cursor-pointer hover:bg-white';
+            return `<label class="flex items-center gap-2 border border-gray-200 bg-white/70 px-3 py-2 ${cursorCls}" title="${escapeHtml(`${pos.code} - ${pos.name}`)}">
+                <input type="checkbox" class="checkbox checkbox-sm checkbox-primary f2-pos-chk"
+                    value="${escapeHtml(pos.code)}" data-pos-name="${escapeHtml(pos.name)}"${checked}${disabled} />
+                <span class="text-sm text-gray-800">${escapeHtml(pos.name)}</span>
+            </label>`;
+        })
+        .join('');
+
+    $container.html(html);
+
+    if (!readonly) {
+        $container
+            .off('change.f2Pos', '.f2-pos-chk')
+            .on('change.f2Pos', '.f2-pos-chk', () => {
+                updatePositionCount();
+                $container.trigger('f2:positions-changed');
+            });
+
+        $('#btn-f2-pos-select-all')
+            .off('click.f2Pos')
+            .on('click.f2Pos', () => {
+                $('.f2-pos-chk').prop('checked', true);
+                updatePositionCount();
+                $container.trigger('f2:positions-changed');
+            });
+
+        $('#btn-f2-pos-unselect-all')
+            .off('click.f2Pos')
+            .on('click.f2Pos', () => {
+                $('.f2-pos-chk').prop('checked', false);
+                updatePositionCount();
+                $container.trigger('f2:positions-changed');
+            });
+    }
+
+    updatePositionCount();
 }
