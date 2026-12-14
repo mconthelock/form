@@ -1,7 +1,11 @@
 import '@flaticon/flaticon-uicons/css/all/all.css';
 import dayjs from 'dayjs';
 import { showMessage } from '@amec/webasset/utils';
-import { doaction } from '@amec/webasset/api/webform';
+import {
+    doaction,
+    updateFlow,
+    deleteFlowStep,
+} from '@amec/webasset/api/webform';
 import { redirectWebflow } from '@amec/webasset/form';
 import { formFlowApproval, formApprovalBtn } from '../../service';
 import { getFormIsDev, renderBenefitTable } from './data.js';
@@ -10,8 +14,13 @@ import { initInvestmentTable } from './investment.js';
 import {
     DEFAULT_FORM_MST,
     REQUEST_TYPE_LABELS,
+    SYSTEM_STEP_NO,
+    isNonProjectJobType,
     escapeHtml,
+    getFormKeys,
     getFormQueryPayload,
+    getActiveApprovalContext,
+    resolveRepresent,
     renderFormHeaderAndInfo,
     toggleRoiSection,
     recalculateTotals,
@@ -24,9 +33,16 @@ import {
 import {
     initDeveloperAssignment,
     validateDeveloperAssignmentBeforeApprove,
+    getAssignedDeveloperPic,
 } from './developer.js';
 
 export { renderAttachments };
+
+let viewContext = {
+    form: null,
+    empNo: '',
+    jobType: null,
+};
 
 export function initDevViewForm(options = {}) {
     const defaultFormMst = {
@@ -44,6 +60,58 @@ async function handleFormAction({ action, remark }) {
         if (action === 'approve') {
             if (!(await syncStep01ApproverBeforeApprove())) return;
             if (!(await validateDeveloperAssignmentBeforeApprove())) return;
+
+            const { isApprover, isCextdata01 } = getActiveApprovalContext(
+                viewContext.form,
+                viewContext.empNo,
+            );
+            if (isApprover && isCextdata01) {
+                const flowList = Array.isArray(viewContext.form?.flow)
+                    ? viewContext.form.flow
+                    : [];
+                const hasSystemStep = flowList.some(
+                    (step) =>
+                        String(step.CSTEPNO ?? '').trim() === SYSTEM_STEP_NO,
+                );
+
+                if (isNonProjectJobType(viewContext.jobType)) {
+                    const devPic = getAssignedDeveloperPic();
+                    if (!devPic) {
+                        await showMessage(
+                            'กรุณาเพิ่มผู้รับผิดชอบ (IS-Developer) อย่างน้อย 1 คนก่อนอนุมัติ',
+                        );
+                        return;
+                    }
+                    const repEmpNo = await resolveRepresent(devPic);
+                    const updateRes = await updateFlow({
+                        condition: {
+                            ...getFormKeys({ numeric: true }),
+                            CSTEPNO: SYSTEM_STEP_NO,
+                        },
+                        VAPVNO: devPic,
+                        VREPNO: repEmpNo,
+                    });
+                    if (updateRes === false || updateRes?.status === false) {
+                        await showMessage(
+                            updateRes?.message ||
+                                'ไม่สามารถอัปเดตผู้อนุมัติขั้นตอน Step 10 (SYSTEM) ได้',
+                        );
+                        return;
+                    }
+                } else if (hasSystemStep) {
+                    const delRes = await deleteFlowStep({
+                        ...getFormKeys({ numeric: true }),
+                        CSTEPNO: SYSTEM_STEP_NO,
+                    });
+                    if (delRes === false || delRes?.status === false) {
+                        await showMessage(
+                            delRes?.message ||
+                                'ไม่สามารถลบขั้นตอน Step 10 (SYSTEM) ได้',
+                        );
+                        return;
+                    }
+                }
+            }
         }
 
         const res = await doaction({
@@ -188,6 +256,11 @@ async function initForm(defaultFormMst) {
     await initDeveloperAssignment(row, empNo);
 
     const jobType = row.JOBTYPE ?? row.REQUEST_TYPE ?? row.type?.TYPE_ID;
+    viewContext = {
+        form: row.form || null,
+        empNo,
+        jobType,
+    };
     toggleRoiSection(jobType);
     populateMappedViewFields(row, jobType);
     renderAttachments(row.files || row.attachments || row.file || []);

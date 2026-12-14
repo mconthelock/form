@@ -1,5 +1,6 @@
 import { searchUser } from '@amec/webasset/api/amec';
 import { downloadOrOpenFile } from '@amec/webasset/api/file';
+import { getRepresent } from '@amec/webasset/api/rep';
 import { formHeader, formHeaderInfo } from '../../service';
 import { totalBenefit, totalLabor, totalInvestment } from './data.js';
 
@@ -21,6 +22,27 @@ export const TARGET_APPROVER_DEPT = '050601';
 export const TARGET_APPROVER_POS = '30';
 export const ACTIVE_APPROVER_CEXTDATA = '03';
 export const TARGET_STEP_CEXTDATA = '01';
+export const SYSTEM_STEP_NO = '10';
+export const PROJECT_JOBTYPES = ['1', '2'];
+
+export function isNonProjectJobType(jobType) {
+    const jt = String(jobType ?? '').trim();
+    return jt !== '' && !PROJECT_JOBTYPES.includes(jt);
+}
+
+export async function resolveRepresent(empNo) {
+    try {
+        const { NFRMNO, VORGNO, CYEAR } = getFormKeys({ numeric: true });
+        const rep = await getRepresent({ NFRMNO, VORGNO, CYEAR, VEMPNO: empNo });
+        const repCode =
+            typeof rep === 'string'
+                ? rep.trim()
+                : String(rep?.VREPNO ?? rep?.EMPNO ?? '').trim();
+        return repCode || empNo;
+    } catch {
+        return empNo;
+    }
+}
 
 export function escapeHtml(value) {
     return $('<div>')

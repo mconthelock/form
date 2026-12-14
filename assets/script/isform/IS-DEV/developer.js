@@ -1,4 +1,9 @@
+import 'select2/dist/css/select2.min.css';
+import '@amec/webasset/css/select2.min.css';
 import dayjs from 'dayjs';
+import select2 from 'select2';
+import { setSelect2, destroySelect2 } from '@amec/webasset/select2';
+import { setDatePicker, clearDatefpk } from '@amec/webasset/flatpickr';
 import { showMessage } from '@amec/webasset/utils';
 import {
     addDeveloperIsDev,
@@ -10,6 +15,7 @@ import {
 } from './data.js';
 import {
     TARGET_APPROVER_DEPT,
+    isNonProjectJobType,
     escapeHtml,
     getFormKeys,
     getActiveApprovalContext,
@@ -19,16 +25,41 @@ import {
     renderUserOptions,
 } from './shared.js';
 
+select2();
+
 const FEEDBACK_SEL = '#step01-dev-feedback';
+
+function isItgcEnabled(value) {
+    return (
+        String(value ?? '0') === '1' ||
+        String(value ?? '').toUpperCase() === 'Y' ||
+        value === true
+    );
+}
 
 let devAssignState = {
     editable: false,
+    isNonProject: false,
     empNo: '',
     developers: [],
     candidates: [],
     form2: null,
     form3BySeq: {},
 };
+
+export function getAssignedDeveloperPic() {
+    const first = devAssignState.developers[0];
+    return String(first?.DEV_PIC ?? '').trim();
+}
+
+function syncAddDeveloperButtonState() {
+    const limitReached =
+        devAssignState.isNonProject && devAssignState.developers.length >= 1;
+    $('#btn-add-developer').prop(
+        'disabled',
+        !devAssignState.editable || limitReached,
+    );
+}
 
 function buildForm2Url(f2, empNo) {
     const base =
@@ -179,10 +210,14 @@ function renderDeveloperTable() {
     $('#step01-dev-count').text(`${devs.length} คน`);
 
     if (devs.length === 0) {
-        const colspan = devAssignState.editable ? 8 : 7;
+        const colspan =
+            7 +
+            (devAssignState.isNonProject ? 1 : 0) +
+            (devAssignState.editable ? 1 : 0);
         $tbody.html(
             `<tr><td colspan="${colspan}" class="text-center py-4 text-gray-400">ยังไม่มีการกำหนดผู้รับผิดชอบ (IS-Developer)</td></tr>`,
         );
+        syncAddDeveloperButtonState();
         return;
     }
 
@@ -195,6 +230,12 @@ function renderDeveloperTable() {
         const picLabel = picName ? `${picCode} - ${picName}` : picCode;
         const planTime = Number(dev.DEV_PLANTIME ?? 0);
         const seq = Number(dev.DEV_SEQ ?? 0);
+
+        const itgcCell = devAssignState.isNonProject
+            ? `<td class="text-center">
+                <span class="badge badge-sm ${isItgcEnabled(dev.IS_ITGC) ? 'badge-warning font-semibold' : 'badge-ghost'}">${isItgcEnabled(dev.IS_ITGC) ? 'ITGC' : 'Non-ITGC'}</span>
+               </td>`
+            : '';
 
         const actionCell = devAssignState.editable
             ? `<td class="text-center">
@@ -211,18 +252,27 @@ function renderDeveloperTable() {
             <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANSTART))}</td>
             <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANEND))}</td>
             <td class="text-right font-mono">${escapeHtml(Number.isFinite(planTime) ? planTime : '-')}</td>
+            ${itgcCell}
             ${renderForm3Cell(seq)}
             ${actionCell}
         </tr>`;
     });
 
     $tbody.html(rowsHtml.join(''));
+    syncAddDeveloperButtonState();
 }
 
 export async function validateDeveloperAssignmentBeforeApprove() {
-    if (devAssignState.editable && devAssignState.developers.length === 0) {
+    if (!devAssignState.editable) return true;
+    if (devAssignState.developers.length === 0) {
         await showMessage(
             'กรุณาเพิ่มผู้รับผิดชอบ (IS-Developer) อย่างน้อย 1 คนก่อนอนุมัติ',
+        );
+        return false;
+    }
+    if (devAssignState.isNonProject && devAssignState.developers.length !== 1) {
+        await showMessage(
+            'งานประเภทนี้ต้องมีผู้รับผิดชอบ (IS-Developer) เพียง 1 คนก่อนอนุมัติ',
         );
         return false;
     }
@@ -235,10 +285,13 @@ export async function initDeveloperAssignment(row, empNo) {
         empNo,
     );
     const isEditable = isApprover && isCextdata01;
+    const jobType = row.JOBTYPE ?? row.REQUEST_TYPE ?? row.type?.TYPE_ID;
+    const isNonProject = isNonProjectJobType(jobType);
     const developers = Array.isArray(row.developers) ? [...row.developers] : [];
 
     devAssignState = {
         editable: isEditable,
+        isNonProject,
         empNo: String(empNo ?? '').trim(),
         developers,
         candidates: [],
@@ -253,6 +306,14 @@ export async function initDeveloperAssignment(row, empNo) {
 
     $('#step01-developer-section').removeClass('hidden');
     $('#step01-dev-form').toggleClass('hidden', !isEditable);
+    $('#dev-is-itgc-wrap').toggleClass('hidden', !(isEditable && isNonProject));
+    $('#dev-is-itgc-input')
+        .prop('disabled', !(isEditable && isNonProject))
+        .prop('checked', false);
+    $('#table-dev-assignment .dev-itgc-col').toggleClass(
+        'hidden',
+        !isNonProject,
+    );
     $('#table-dev-assignment .dev-action-col').toggleClass(
         'hidden',
         !isEditable,
@@ -272,14 +333,39 @@ export async function initDeveloperAssignment(row, empNo) {
                 'error',
             );
         }
+
+        const $picSelect = $('#dev-pic-select');
+        if ($picSelect.hasClass('select2-hidden-accessible')) {
+            destroySelect2('#dev-pic-select');
+        }
         renderUserOptions(
-            $('#dev-pic-select'),
+            $picSelect,
             devAssignState.candidates,
             '-- เลือก IS-Developer --',
         );
+        await setSelect2({
+            element: '#dev-pic-select',
+            placeholder: '-- เลือก IS-Developer --',
+            emptyValue: false,
+            width: '100%',
+        });
+
+        if (!$('#dev-planstart-input')[0]?._flatpickr) {
+            setDatePicker({
+                element: '#dev-planstart-input',
+                dateFormat: 'Y-m-d',
+                allowInput: true,
+            });
+        }
+        if (!$('#dev-planend-input')[0]?._flatpickr) {
+            setDatePicker({
+                element: '#dev-planend-input',
+                dateFormat: 'Y-m-d',
+                allowInput: true,
+            });
+        }
     }
 
-    await refreshLinkedForms();
     renderForm2Banner();
     renderDeveloperTable();
 
@@ -287,6 +373,16 @@ export async function initDeveloperAssignment(row, empNo) {
         .off('click.devAssign', '#btn-add-developer')
         .on('click.devAssign', '#btn-add-developer', async function () {
             if (!devAssignState.editable) return;
+            if (
+                devAssignState.isNonProject &&
+                devAssignState.developers.length >= 1
+            ) {
+                const limitMsg =
+                    'งานประเภทนี้สามารถกำหนดผู้รับผิดชอบ (IS-Developer) ได้เพียง 1 คนเท่านั้น';
+                setFeedback(FEEDBACK_SEL, limitMsg, 'error');
+                await showMessage(limitMsg);
+                return;
+            }
 
             const devPic = String($('#dev-pic-select').val() ?? '').trim();
             const devTitle = String($('#dev-title-input').val() ?? '').trim();
@@ -340,6 +436,11 @@ export async function initDeveloperAssignment(row, empNo) {
                 DEV_PLANSTART: devPlanStart,
                 DEV_PLANEND: devPlanEnd,
             };
+            if (devAssignState.isNonProject) {
+                payload.IS_ITGC = $('#dev-is-itgc-input').is(':checked')
+                    ? '1'
+                    : '0';
+            }
 
             const $btn = $('#btn-add-developer');
             setButtonLoading($btn, true);
@@ -356,50 +457,58 @@ export async function initDeveloperAssignment(row, empNo) {
                         : { ...payload, info: candidate || null };
                 devAssignState.developers.push(record);
 
-                // Flow: FORM-1 (Assign Dev) -> Auto-create FORM-2 (Draft Spec Confirmation)
+                // Flow: FORM-1 / IS-DEV Project (JOBTYPE 1-2) -> Auto-create FORM-2 (Draft Spec Confirmation)
                 // If FORM-2 is already Spec Confirmed (STATUS === 2), also auto-create FORM-3 for this new developer
                 let flowNotice = '';
-                try {
-                    const keys = getFormKeys({ numeric: true });
-                    const refPayload = {
-                        REF_NFRMNO: keys.NFRMNO,
-                        REF_VORGNO: keys.VORGNO,
-                        REF_CYEAR: keys.CYEAR,
-                        REF_CYEAR2: keys.CYEAR2,
-                        REF_NRUNNO: keys.NRUNNO,
-                        APPROVER_EMPNO: devAssignState.empNo,
-                        CREATED_BY: devAssignState.empNo,
-                    };
+                if (!devAssignState.isNonProject) {
+                    try {
+                        const keys = getFormKeys({ numeric: true });
+                        const refPayload = {
+                            REF_NFRMNO: keys.NFRMNO,
+                            REF_VORGNO: keys.VORGNO,
+                            REF_CYEAR: keys.CYEAR,
+                            REF_CYEAR2: keys.CYEAR2,
+                            REF_NRUNNO: keys.NRUNNO,
+                            APPROVER_EMPNO: devAssignState.empNo,
+                            CREATED_BY: devAssignState.empNo,
+                        };
 
-                    if (
-                        devAssignState.form2 &&
-                        String(devAssignState.form2.STATUS) === '2'
-                    ) {
-                        await autoCreateForm3FromForm1({
-                            ...refPayload,
-                            REF_DEV_SEQ: payload.DEV_SEQ,
-                        });
+                        if (
+                            devAssignState.form2 &&
+                            String(devAssignState.form2.STATUS) === '2'
+                        ) {
+                            await autoCreateForm3FromForm1({
+                                ...refPayload,
+                                REF_DEV_SEQ: payload.DEV_SEQ,
+                            });
+                            flowNotice =
+                                ' และสร้าง FORM-3 (Draft) อัตโนมัติเรียบร้อยแล้ว';
+                        } else {
+                            const f2Res =
+                                await autoCreateForm2FromForm1(refPayload);
+                            flowNotice = f2Res?.idempotent
+                                ? ' (เชื่อมกับ FORM-2 ที่สร้างไว้แล้ว)'
+                                : ' และสร้าง FORM-2 (Draft) สำหรับสรุป Spec อัตโนมัติเรียบร้อยแล้ว';
+                        }
+                        await refreshLinkedForms();
+                        renderForm2Banner();
+                    } catch (flowErr) {
+                        console.error(
+                            'Auto-create IS-FORM2/3 failed:',
+                            flowErr,
+                        );
                         flowNotice =
-                            ' และสร้าง FORM-3 (Draft) อัตโนมัติเรียบร้อยแล้ว';
-                    } else {
-                        const f2Res = await autoCreateForm2FromForm1(refPayload);
-                        flowNotice = f2Res?.idempotent
-                            ? ' (เชื่อมกับ FORM-2 ที่สร้างไว้แล้ว)'
-                            : ' และสร้าง FORM-2 (Draft) สำหรับสรุป Spec อัตโนมัติเรียบร้อยแล้ว';
+                            ' (ไม่สามารถสร้าง FORM-2/FORM-3 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล FORMMST)';
                     }
-                    await refreshLinkedForms();
-                    renderForm2Banner();
-                } catch (flowErr) {
-                    console.error('Auto-create IS-FORM2/3 failed:', flowErr);
-                    flowNotice =
-                        ' (ไม่สามารถสร้าง FORM-2/FORM-3 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล FORMMST)';
                 }
 
                 renderDeveloperTable();
 
-                $(
-                    '#dev-pic-select, #dev-title-input, #dev-plantime-input, #dev-planstart-input, #dev-planend-input',
-                ).val('');
+                $('#dev-pic-select').val('').trigger('change');
+                $('#dev-title-input, #dev-plantime-input').val('');
+                clearDatefpk('#dev-planstart-input');
+                clearDatefpk('#dev-planend-input');
+                $('#dev-is-itgc-input').prop('checked', false);
                 setFeedback(
                     FEEDBACK_SEL,
                     `เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว${flowNotice}`,
@@ -419,6 +528,7 @@ export async function initDeveloperAssignment(row, empNo) {
                 await showMessage('เกิดข้อผิดพลาดในการเพิ่มผู้รับผิดชอบ');
             } finally {
                 setButtonLoading($btn, false);
+                syncAddDeveloperButtonState();
             }
         });
 
@@ -460,4 +570,10 @@ export async function initDeveloperAssignment(row, empNo) {
                 $btn.prop('disabled', false);
             }
         });
+
+    if (!isNonProject) {
+        await refreshLinkedForms();
+        renderForm2Banner();
+        renderDeveloperTable();
+    }
 }

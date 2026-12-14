@@ -38,14 +38,14 @@
         <div class="lg:col-span-2 flex flex-col gap-1">
             <label for="dev-planstart-input" class="font-mono text-xs font-bold uppercase text-gray-700">Plan
                 Start</label>
-            <input type="date" id="dev-planstart-input" name="DEV_PLANSTART"
-                class="input input-bordered w-full bg-white text-sm">
+            <input type="text" id="dev-planstart-input" name="DEV_PLANSTART" autocomplete="off"
+                placeholder="YYYY-MM-DD" class="input input-bordered w-full bg-white text-sm">
         </div>
         <div class="lg:col-span-2 flex flex-col gap-1">
             <label for="dev-planend-input" class="font-mono text-xs font-bold uppercase text-gray-700">Plan
                 End</label>
-            <input type="date" id="dev-planend-input" name="DEV_PLANEND"
-                class="input input-bordered w-full bg-white text-sm">
+            <input type="text" id="dev-planend-input" name="DEV_PLANEND" autocomplete="off"
+                placeholder="YYYY-MM-DD" class="input input-bordered w-full bg-white text-sm">
         </div>
         <div class="lg:col-span-2">
             <button type="button" id="btn-add-developer" class="btn btn-primary w-full gap-2">
@@ -53,6 +53,14 @@
                 <i class="fi fi-rr-user-add"></i>
                 <span>เพิ่มผู้รับผิดชอบ</span>
             </button>
+        </div>
+        <div id="dev-is-itgc-wrap" class="hidden lg:col-span-6 flex items-center gap-2.5 pt-1">
+            <label for="dev-is-itgc-input" class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="dev-is-itgc-input" name="IS_ITGC" value="1"
+                    class="checkbox checkbox-primary checkbox-sm" disabled />
+                <span class="font-mono text-sm font-bold uppercase text-gray-700">IS ITGC</span>
+                <span class="text-sm text-gray-500">(งานที่อยู่ภายใต้การควบคุม ITGC)</span>
+            </label>
         </div>
     </div>
 
@@ -87,6 +95,7 @@
                     <th class="w-32 text-center">Plan Start</th>
                     <th class="w-32 text-center">Plan End</th>
                     <th class="w-32 text-right">Plan Time (Hrs)</th>
+                    <th class="dev-itgc-col hidden w-28 text-center">ITGC</th>
                     <th class="w-52 text-center">FORM-3 Schedule</th>
                     <th class="dev-action-col hidden w-20 text-center">Action</th>
                 </tr>

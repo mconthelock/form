@@ -340,10 +340,19 @@ export async function updateFormIsDev(data) {
 }
 
 export async function addDeveloperIsDev(data) {
+    const payload = { ...data };
+    if (payload.IS_ITGC !== undefined) {
+        payload.IS_ITGC =
+            String(payload.IS_ITGC) === '1' ||
+            String(payload.IS_ITGC).toUpperCase() === 'Y' ||
+            payload.IS_ITGC === true
+                ? '1'
+                : '0';
+    }
     return postAjax({
         url: `${process.env.APP_API}/form/is/is-dev/assignment/add`,
         contentType: 'application/json',
-        data: JSON.stringify(data),
+        data: JSON.stringify(payload),
     });
 }
 

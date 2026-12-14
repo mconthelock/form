@@ -1,6 +1,5 @@
 import { showMessage } from '@amec/webasset/utils';
 import { updateFlow } from '@amec/webasset/api/webform';
-import { getRepresent } from '@amec/webasset/api/rep';
 import { displayEmpInfo } from '@amec/webasset/indexDB';
 import { formFlowApproval } from '../../service';
 import {
@@ -9,6 +8,7 @@ import {
     TARGET_STEP_CEXTDATA,
     getFormKeys,
     getActiveApprovalContext,
+    resolveRepresent,
     setFeedback,
     setButtonLoading,
     loadDepartmentUsers,
@@ -44,20 +44,6 @@ async function formatApproverLabel(empNo, candidates = []) {
         // Fallback to raw employee code
     }
     return code;
-}
-
-async function resolveRepresent(empNo) {
-    try {
-        const { NFRMNO, VORGNO, CYEAR } = getFormKeys({ numeric: true });
-        const rep = await getRepresent({ NFRMNO, VORGNO, CYEAR, VEMPNO: empNo });
-        const repCode =
-            typeof rep === 'string'
-                ? rep.trim()
-                : String(rep?.VREPNO ?? rep?.EMPNO ?? '').trim();
-        return repCode || empNo;
-    } catch {
-        return empNo;
-    }
 }
 
 export async function saveStep01Approver(selectedEmpNo, { silent = false } = {}) {

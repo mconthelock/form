@@ -1090,13 +1090,31 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             ).toBeVisible();
             await expect(page.locator('#step01-dev-form')).toBeVisible();
             await expect(page.locator('#dev-pic-select option')).toHaveCount(3); // Placeholder + 24008 + 11001
+            await expect(page.locator('#dev-pic-select')).toHaveClass(
+                /select2-hidden-accessible/,
+            );
+            await expect(
+                page.locator('#step01-dev-form .select2-container'),
+            ).toBeVisible();
+            const hasFlatpickr = await page.evaluate(() => ({
+                start: Boolean(
+                    document.querySelector('#dev-planstart-input')?._flatpickr,
+                ),
+                end: Boolean(
+                    document.querySelector('#dev-planend-input')?._flatpickr,
+                ),
+            }));
+            expect(hasFlatpickr).toEqual({ start: true, end: true });
+            await expect(page.locator('#dev-is-itgc-wrap')).toBeHidden();
 
             // Clicking Approve without any developer should block doaction
             await page.locator('#form-approve').click();
             expect(doactionCalled).toBe(false);
 
             // Add an IS-Developer PIC with schedule
-            await page.locator('#dev-pic-select').selectOption('24008');
+            await page
+                .locator('#dev-pic-select')
+                .selectOption('24008', { force: true });
             await page
                 .locator('#dev-title-input')
                 .fill('Develop Backend API & UI');
@@ -1151,6 +1169,439 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 DEV_SEQ: 1,
             });
             await expect(page.locator('#step01-dev-count')).toHaveText('0 คน');
+        });
+
+        test('show() at CEXTDATA == 01 with JOBTYPE not in [1, 2] enforces 1-dev limit, sends/displays IS_ITGC, and updates Step 10 on approve', async ({
+            page,
+        }) => {
+            const addPayloads = [];
+            let updateFlowPayload = null;
+            let deleteFlowStepCalled = false;
+            let doactionPayload = null;
+
+            await page.route('**/users/search/**', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        MOCK_USERS['24008'],
+                        MOCK_USERS['11001'],
+                    ]),
+                });
+            });
+
+            await page.route('**/rep/getRep', async (route) => {
+                const body = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(body?.VEMPNO || '24008'),
+                });
+            });
+
+            await page.route(
+                '**/form/is/is-dev/assignment/add',
+                async (route) => {
+                    const body = route.request().postDataJSON();
+                    addPayloads.push(body);
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            ...body,
+                            info: MOCK_USERS[body.DEV_PIC],
+                        }),
+                    });
+                },
+            );
+
+            await page.route(
+                '**/form/is/is-dev/assignment/delete',
+                async (route) => {
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ message: 'Deleted' }),
+                    });
+                },
+            );
+
+            await page.route('**/flow/updateFlow', async (route) => {
+                updateFlowPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(true),
+                });
+            });
+
+            await page.route('**/flow/deleteFlowStep', async (route) => {
+                deleteFlowStepCalled = true;
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/flow/doaction', async (route) => {
+                doactionPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        JOBTYPE: '3',
+                        STATUS: '1',
+                        INPUTBY: '24008',
+                        REQBY: '24008',
+                        developers: [],
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '24008',
+                            VINPUTER: '24008',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '--',
+                                    CSTEPNEXTNO: '03',
+                                    CSTEPST: '5',
+                                    CEXTDATA: null,
+                                    VAPVNO: '24008',
+                                    VREPNO: '24008',
+                                    steps: { VNAME: 'Requester' },
+                                },
+                                {
+                                    CSTEPNO: '03',
+                                    CSTEPNEXTNO: '10',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                                {
+                                    CSTEPNO: '10',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '1',
+                                    CEXTDATA: null,
+                                    VAPVNO: '00000',
+                                    VREPNO: '00000',
+                                    steps: { VNAME: 'SYSTEM' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11001`,
+            );
+
+            await expect(page.locator('#dev-is-itgc-wrap')).toBeVisible();
+            await expect(page.locator('#dev-is-itgc-input')).toBeEnabled();
+            await expect(
+                page.locator('#table-dev-assignment .dev-itgc-col'),
+            ).toBeVisible();
+
+            // Assign 1st developer with IS_ITGC checked
+            await page
+                .locator('#dev-pic-select')
+                .selectOption('24008', { force: true });
+            await page.locator('#dev-title-input').fill('Fix production bug');
+            await page.locator('#dev-plantime-input').fill('8');
+            await page.locator('#dev-planstart-input').fill('2026-12-01');
+            await page.locator('#dev-planend-input').fill('2026-12-02');
+            await page.locator('#dev-is-itgc-input').check();
+
+            const add1 = page.waitForResponse(
+                '**/form/is/is-dev/assignment/add',
+            );
+            await page.locator('#btn-add-developer').click();
+            await add1;
+
+            expect(addPayloads[0].IS_ITGC).toBe('1');
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('ITGC');
+            // 1-developer limit: button must be disabled
+            await expect(page.locator('#btn-add-developer')).toBeDisabled();
+
+            // Delete developer -> button re-enabled
+            const del1 = page.waitForResponse(
+                '**/form/is/is-dev/assignment/delete',
+            );
+            await page.locator('.btn-delete-developer').first().click();
+            await del1;
+            await expect(page.locator('#btn-add-developer')).toBeEnabled();
+
+            // Re-assign with IS_ITGC unchecked ('0')
+            await page
+                .locator('#dev-pic-select')
+                .selectOption('24008', { force: true });
+            await page.locator('#dev-title-input').fill('Fix hotfix');
+            await page.locator('#dev-plantime-input').fill('4');
+            await page.locator('#dev-planstart-input').fill('2026-12-03');
+            await page.locator('#dev-planend-input').fill('2026-12-04');
+
+            const add2 = page.waitForResponse(
+                '**/form/is/is-dev/assignment/add',
+            );
+            await page.locator('#btn-add-developer').click();
+            await add2;
+            expect(addPayloads[1].IS_ITGC).toBe('0');
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('Non-ITGC');
+            await expect(page.locator('#btn-add-developer')).toBeDisabled();
+
+            // Approve -> Branch A: update Step 10 via updateFlow, then doaction
+            const updatePromise = page.waitForResponse('**/flow/updateFlow');
+            const doactionPromise = page.waitForResponse('**/flow/doaction');
+            await page.locator('#form-approve').click();
+            await updatePromise;
+            await doactionPromise;
+
+            expect(deleteFlowStepCalled).toBe(false);
+            expect(updateFlowPayload).toEqual({
+                condition: {
+                    NFRMNO: 13,
+                    VORGNO: '050601',
+                    CYEAR: '25',
+                    CYEAR2: CURRENT_YEAR,
+                    NRUNNO: 101,
+                    CSTEPNO: '10',
+                },
+                VAPVNO: '24008',
+                VREPNO: '24008',
+            });
+            expect(doactionPayload.ACTION).toBe('approve');
+        });
+
+        test('show() at CEXTDATA == 01 with JOBTYPE in [1, 2] allows multi-dev, omits IS_ITGC, and removes Step 10 on approve', async ({
+            page,
+        }) => {
+            let addPayload = null;
+            let updateFlowCalled = false;
+            let deleteFlowStepPayload = null;
+            let doactionPayload = null;
+            let autoCreateForm2Called = false;
+
+            await page.route('**/users/search/**', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        MOCK_USERS['24008'],
+                        MOCK_USERS['11001'],
+                    ]),
+                });
+            });
+
+            await page.route(
+                '**/form/is/is-dev/assignment/add',
+                async (route) => {
+                    addPayload = route.request().postDataJSON();
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            ...addPayload,
+                            info: MOCK_USERS[addPayload.DEV_PIC],
+                        }),
+                    });
+                },
+            );
+
+            await page.route('**/form/is/is-form2/by-form1', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([]),
+                });
+            });
+
+            await page.route('**/form/is/is-form3/by-form1', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([]),
+                });
+            });
+
+            await page.route(
+                '**/form/is/is-form2/auto-create',
+                async (route) => {
+                    autoCreateForm2Called = true;
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ idempotent: false }),
+                    });
+                },
+            );
+
+            await page.route('**/flow/updateFlow', async (route) => {
+                updateFlowCalled = true;
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(true),
+                });
+            });
+
+            await page.route('**/flow/deleteFlowStep', async (route) => {
+                deleteFlowStepPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/flow/doaction', async (route) => {
+                doactionPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true, CST: '2' }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        JOBTYPE: '1',
+                        STATUS: '1',
+                        INPUTBY: '24008',
+                        REQBY: '24008',
+                        developers: [],
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '24008',
+                            VINPUTER: '24008',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '--',
+                                    CSTEPNEXTNO: '03',
+                                    CSTEPST: '5',
+                                    CEXTDATA: null,
+                                    VAPVNO: '24008',
+                                    VREPNO: '24008',
+                                    steps: { VNAME: 'Requester' },
+                                },
+                                {
+                                    CSTEPNO: '03',
+                                    CSTEPNEXTNO: '10',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                                {
+                                    CSTEPNO: '10',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '1',
+                                    CEXTDATA: null,
+                                    VAPVNO: '00000',
+                                    VREPNO: '00000',
+                                    steps: { VNAME: 'SYSTEM' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11001`,
+            );
+
+            await expect(page.locator('#dev-is-itgc-wrap')).toBeHidden();
+            await expect(
+                page.locator('#table-dev-assignment .dev-itgc-col'),
+            ).toBeHidden();
+
+            await page
+                .locator('#dev-pic-select')
+                .selectOption('24008', { force: true });
+            await page.locator('#dev-title-input').fill('Build new module');
+            await page.locator('#dev-plantime-input').fill('40');
+            await page.locator('#dev-planstart-input').fill('2026-12-01');
+            await page.locator('#dev-planend-input').fill('2026-12-15');
+
+            const addPromise = page.waitForResponse(
+                '**/form/is/is-dev/assignment/add',
+            );
+            const autoCreatePromise = page.waitForResponse(
+                '**/form/is/is-form2/auto-create',
+            );
+            await page.locator('#btn-add-developer').click();
+            await addPromise;
+            await autoCreatePromise;
+
+            expect(addPayload.IS_ITGC).toBeUndefined();
+            expect(autoCreateForm2Called).toBe(true);
+            // Multi-developer allowed: button remains enabled
+            await expect(page.locator('#btn-add-developer')).toBeEnabled();
+
+            // Approve -> Branch B: delete Step 10 via deleteFlowStep, then doaction (CST = 2)
+            const deleteStepPromise = page.waitForResponse(
+                '**/flow/deleteFlowStep',
+            );
+            const doactionPromise = page.waitForResponse('**/flow/doaction');
+            await page.locator('#form-approve').click();
+            await deleteStepPromise;
+            await doactionPromise;
+
+            expect(updateFlowCalled).toBe(false);
+            expect(deleteFlowStepPayload).toEqual({
+                NFRMNO: 13,
+                VORGNO: '050601',
+                CYEAR: '25',
+                CYEAR2: CURRENT_YEAR,
+                NRUNNO: 101,
+                CSTEPNO: '10',
+            });
+            expect(doactionPayload.ACTION).toBe('approve');
         });
     });
 });
