@@ -8,13 +8,18 @@ import {
 } from '@amec/webasset/api/webform';
 import { redirectWebflow } from '@amec/webasset/form';
 import { formFlowApproval, formApprovalBtn } from '../../service';
-import { getFormIsDev, renderBenefitTable } from './data.js';
+import {
+    getFormIsDev,
+    renderBenefitTable,
+    autoCreateForm2FromForm1,
+} from './data.js';
 import { initLaborTable } from './labor.js';
 import { initInvestmentTable } from './investment.js';
 import {
     DEFAULT_FORM_MST,
     REQUEST_TYPE_LABELS,
     SYSTEM_STEP_NO,
+    isProjectJobType,
     isNonProjectJobType,
     escapeHtml,
     getFormKeys,
@@ -57,6 +62,8 @@ export function initDevViewForm(options = {}) {
 
 async function handleFormAction({ action, remark }) {
     try {
+        let shouldAutoCreateForm2 = false;
+
         if (action === 'approve') {
             if (!(await syncStep01ApproverBeforeApprove())) return;
             if (!(await validateDeveloperAssignmentBeforeApprove())) return;
@@ -98,18 +105,21 @@ async function handleFormAction({ action, remark }) {
                         );
                         return;
                     }
-                } else if (hasSystemStep) {
-                    const delRes = await deleteFlowStep({
-                        ...getFormKeys({ numeric: true }),
-                        CSTEPNO: SYSTEM_STEP_NO,
-                    });
-                    if (delRes === false || delRes?.status === false) {
-                        await showMessage(
-                            delRes?.message ||
-                                'ไม่สามารถลบขั้นตอน Step 10 (SYSTEM) ได้',
-                        );
-                        return;
+                } else if (isProjectJobType(viewContext.jobType)) {
+                    if (hasSystemStep) {
+                        const delRes = await deleteFlowStep({
+                            ...getFormKeys({ numeric: true }),
+                            CSTEPNO: SYSTEM_STEP_NO,
+                        });
+                        if (delRes === false || delRes?.status === false) {
+                            await showMessage(
+                                delRes?.message ||
+                                    'ไม่สามารถลบขั้นตอน Step 10 (SYSTEM) ได้',
+                            );
+                            return;
+                        }
                     }
+                    shouldAutoCreateForm2 = true;
                 }
             }
         }
@@ -121,6 +131,33 @@ async function handleFormAction({ action, remark }) {
         });
 
         if (res && res.status) {
+            const isCompleted =
+                res.CST === undefined || String(res.CST).trim() === '2';
+            if (shouldAutoCreateForm2 && isCompleted) {
+                try {
+                    const keys = getFormKeys({ numeric: true });
+                    const f2Res = await autoCreateForm2FromForm1({
+                        REF_NFRMNO: keys.NFRMNO,
+                        REF_VORGNO: keys.VORGNO,
+                        REF_CYEAR: keys.CYEAR,
+                        REF_CYEAR2: keys.CYEAR2,
+                        REF_NRUNNO: keys.NRUNNO,
+                        APPROVER_EMPNO: viewContext.empNo,
+                        CREATED_BY: viewContext.empNo,
+                    });
+                    if (f2Res?.status === false) {
+                        await showMessage(
+                            f2Res?.message ||
+                                'อนุมัติแบบฟอร์มเรียบร้อยแล้ว แต่ไม่สามารถสร้าง FORM-2 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล',
+                        );
+                    }
+                } catch (form2Err) {
+                    console.error('Auto-create IS-FORM2 failed:', form2Err);
+                    await showMessage(
+                        'อนุมัติแบบฟอร์มเรียบร้อยแล้ว แต่ไม่สามารถสร้าง FORM-2 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล',
+                    );
+                }
+            }
             redirectWebflow();
         } else {
             await showMessage(res?.message || 'ไม่สามารถดำเนินการอนุมัติได้');

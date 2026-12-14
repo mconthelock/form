@@ -15,6 +15,20 @@ const MOCK_USERS = {
         SPOSCODE: '40',
         CSTATUS: '1',
     },
+    11001: {
+        SEMPNO: '11001',
+        SNAME: 'MR. SEM ONE',
+        STNAME: 'นาย เซม หนึ่ง',
+        SDIV: 'INFORMATION SYSTEM DIV.',
+        SDIVCODE: '050101',
+        SDEPT: 'IS DEVELOPMENT DEPT.',
+        SDEPCODE: '050601',
+        SSEC: 'WEB SYSTEM SEC.',
+        SSECCODE: '050604',
+        SPOSCODE: '30',
+        SPOSITION: 'Section Manager',
+        CSTATUS: '1',
+    },
 };
 
 const MOCK_IMAGE =
@@ -307,6 +321,218 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
             expect(postedBody).toContain('name="CATEGORY"\r\n\r\n1');
             expect(postedBody).toContain('name="STATUS"\r\n\r\n0');
             expect(postedBody).toContain('Annual Draft System');
+        });
+    });
+
+    test.describe('Show Mode: Step 01 Approval & Post-Approval FORM-2 Creation', () => {
+        test('should not trigger FORM-2 when adding developer and should auto-create FORM-2 after Step 01 approval completes (CST = 2)', async ({
+            page,
+        }) => {
+            const callOrder = [];
+            let deleteFlowStepPayload = null;
+            let autoCreateForm2Payload = null;
+
+            await page.route('**/users/search/**', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        MOCK_USERS['24008'],
+                        MOCK_USERS['11001'],
+                    ]),
+                });
+            });
+
+            await page.route(
+                '**/form/is/is-dev/assignment/add',
+                async (route) => {
+                    const body = route.request().postDataJSON();
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            ...body,
+                            info: MOCK_USERS[body.DEV_PIC],
+                        }),
+                    });
+                },
+            );
+
+            await page.route('**/form/is/is-form2/by-form1', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([]),
+                });
+            });
+
+            await page.route('**/form/is/is-form3/by-form1', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([]),
+                });
+            });
+
+            await page.route(
+                '**/form/is/is-form2/auto-create',
+                async (route) => {
+                    callOrder.push('autoCreateForm2');
+                    autoCreateForm2Payload = route.request().postDataJSON();
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ idempotent: false }),
+                    });
+                },
+            );
+
+            await page.route('**/flow/deleteFlowStep', async (route) => {
+                callOrder.push('deleteFlowStep');
+                deleteFlowStepPayload = route.request().postDataJSON();
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/flow/doaction', async (route) => {
+                callOrder.push('doaction');
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true, CST: '2' }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify([
+                        {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 202,
+                            JOBTYPE: '1',
+                            STATUS: '1',
+                            INPUTBY: '24008',
+                            REQBY: '24008',
+                            SYSTEMNAME: 'Annual Dev Plan Portal',
+                            TITLE: 'Annual System Modernization',
+                            PURPOSE: 'Modernize annual plan workflow',
+                            OBJECTIVE: '1',
+                            objective: { OBJ_ID: 1, OBJ_NAME: 'Cost Reduction' },
+                            developers: [],
+                            form: {
+                                NFRMNO: 13,
+                                VORGNO: '050601',
+                                CYEAR: '25',
+                                CYEAR2: CURRENT_YEAR,
+                                NRUNNO: 202,
+                                CST: '1',
+                                VREQNO: '24008',
+                                VINPUTER: '24008',
+                                formmst: {
+                                    VANAME: 'IS-FORM1',
+                                    VNAME: 'Development Outline Sheet',
+                                    VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์ประจำปี',
+                                },
+                                flow: [
+                                    {
+                                        CSTEPNO: '--',
+                                        CSTEPNEXTNO: '03',
+                                        CSTEPST: '5',
+                                        CEXTDATA: null,
+                                        VAPVNO: '24008',
+                                        VREPNO: '24008',
+                                        steps: { VNAME: 'Requester' },
+                                    },
+                                    {
+                                        CSTEPNO: '03',
+                                        CSTEPNEXTNO: '10',
+                                        CSTEPST: '3',
+                                        CEXTDATA: '01',
+                                        VAPVNO: '11001',
+                                        VREPNO: '11001',
+                                        steps: { VNAME: 'IS Section Manager' },
+                                    },
+                                    {
+                                        CSTEPNO: '10',
+                                        CSTEPNEXTNO: '00',
+                                        CSTEPST: '1',
+                                        CEXTDATA: null,
+                                        VAPVNO: '00000',
+                                        VREPNO: '00000',
+                                        steps: { VNAME: 'SYSTEM' },
+                                    },
+                                ],
+                            },
+                        },
+                    ]),
+                });
+            });
+
+            await page.goto(
+                `${BASE_URL}/isform/FORM-1/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=202&empno=11001`,
+            );
+
+            await expect(page.locator('#step01-dev-form')).toBeVisible();
+            await expect(page.locator('#dev-is-itgc-wrap')).toBeHidden();
+
+            await page
+                .locator('#dev-pic-select')
+                .selectOption('24008', { force: true });
+            await page.locator('#dev-title-input').fill('Annual Plan Core');
+            await page.locator('#dev-plantime-input').fill('32');
+            await page.locator('#dev-planstart-input').fill('2026-12-01');
+            await page.locator('#dev-planend-input').fill('2026-12-10');
+
+            const addPromise = page.waitForResponse(
+                '**/form/is/is-dev/assignment/add',
+            );
+            await page.locator('#btn-add-developer').click();
+            await addPromise;
+
+            expect(autoCreateForm2Payload).toBeNull();
+
+            const deleteStepPromise = page.waitForResponse(
+                '**/flow/deleteFlowStep',
+            );
+            const doactionPromise = page.waitForResponse('**/flow/doaction');
+            const autoCreatePromise = page.waitForResponse(
+                '**/form/is/is-form2/auto-create',
+            );
+            await page.locator('#form-approve').click();
+            await deleteStepPromise;
+            await doactionPromise;
+            await autoCreatePromise;
+
+            expect(callOrder).toEqual([
+                'deleteFlowStep',
+                'doaction',
+                'autoCreateForm2',
+            ]);
+            expect(deleteFlowStepPayload).toEqual({
+                NFRMNO: 13,
+                VORGNO: '050601',
+                CYEAR: '25',
+                CYEAR2: CURRENT_YEAR,
+                NRUNNO: 202,
+                CSTEPNO: '10',
+            });
+            expect(autoCreateForm2Payload).toEqual({
+                REF_NFRMNO: 13,
+                REF_VORGNO: '050601',
+                REF_CYEAR: '25',
+                REF_CYEAR2: CURRENT_YEAR,
+                REF_NRUNNO: 202,
+                APPROVER_EMPNO: '11001',
+                CREATED_BY: '11001',
+            });
         });
     });
 });

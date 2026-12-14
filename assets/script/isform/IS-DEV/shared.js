@@ -25,6 +25,11 @@ export const TARGET_STEP_CEXTDATA = '01';
 export const SYSTEM_STEP_NO = '10';
 export const PROJECT_JOBTYPES = ['1', '2'];
 
+export function isProjectJobType(jobType) {
+    const jt = String(jobType ?? '').trim();
+    return PROJECT_JOBTYPES.includes(jt);
+}
+
 export function isNonProjectJobType(jobType) {
     const jt = String(jobType ?? '').trim();
     return jt !== '' && !PROJECT_JOBTYPES.includes(jt);

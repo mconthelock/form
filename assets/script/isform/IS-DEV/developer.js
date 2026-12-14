@@ -8,13 +8,12 @@ import { showMessage } from '@amec/webasset/utils';
 import {
     addDeveloperIsDev,
     deleteDeveloperIsDev,
-    autoCreateForm2FromForm1,
     getForm2ByForm1,
-    autoCreateForm3FromForm1,
     getForm3ByForm1,
 } from './data.js';
 import {
     TARGET_APPROVER_DEPT,
+    isProjectJobType,
     isNonProjectJobType,
     escapeHtml,
     getFormKeys,
@@ -286,11 +285,13 @@ export async function initDeveloperAssignment(row, empNo) {
     );
     const isEditable = isApprover && isCextdata01;
     const jobType = row.JOBTYPE ?? row.REQUEST_TYPE ?? row.type?.TYPE_ID;
+    const isProject = isProjectJobType(jobType);
     const isNonProject = isNonProjectJobType(jobType);
     const developers = Array.isArray(row.developers) ? [...row.developers] : [];
 
     devAssignState = {
         editable: isEditable,
+        isProject,
         isNonProject,
         empNo: String(empNo ?? '').trim(),
         developers,
@@ -456,52 +457,6 @@ export async function initDeveloperAssignment(row, empNo) {
                         ? created
                         : { ...payload, info: candidate || null };
                 devAssignState.developers.push(record);
-
-                // Flow: FORM-1 / IS-DEV Project (JOBTYPE 1-2) -> Auto-create FORM-2 (Draft Spec Confirmation)
-                // If FORM-2 is already Spec Confirmed (STATUS === 2), also auto-create FORM-3 for this new developer
-                let flowNotice = '';
-                if (!devAssignState.isNonProject) {
-                    try {
-                        const keys = getFormKeys({ numeric: true });
-                        const refPayload = {
-                            REF_NFRMNO: keys.NFRMNO,
-                            REF_VORGNO: keys.VORGNO,
-                            REF_CYEAR: keys.CYEAR,
-                            REF_CYEAR2: keys.CYEAR2,
-                            REF_NRUNNO: keys.NRUNNO,
-                            APPROVER_EMPNO: devAssignState.empNo,
-                            CREATED_BY: devAssignState.empNo,
-                        };
-
-                        if (
-                            devAssignState.form2 &&
-                            String(devAssignState.form2.STATUS) === '2'
-                        ) {
-                            await autoCreateForm3FromForm1({
-                                ...refPayload,
-                                REF_DEV_SEQ: payload.DEV_SEQ,
-                            });
-                            flowNotice =
-                                ' และสร้าง FORM-3 (Draft) อัตโนมัติเรียบร้อยแล้ว';
-                        } else {
-                            const f2Res =
-                                await autoCreateForm2FromForm1(refPayload);
-                            flowNotice = f2Res?.idempotent
-                                ? ' (เชื่อมกับ FORM-2 ที่สร้างไว้แล้ว)'
-                                : ' และสร้าง FORM-2 (Draft) สำหรับสรุป Spec อัตโนมัติเรียบร้อยแล้ว';
-                        }
-                        await refreshLinkedForms();
-                        renderForm2Banner();
-                    } catch (flowErr) {
-                        console.error(
-                            'Auto-create IS-FORM2/3 failed:',
-                            flowErr,
-                        );
-                        flowNotice =
-                            ' (ไม่สามารถสร้าง FORM-2/FORM-3 อัตโนมัติได้ กรุณาตรวจสอบข้อมูล FORMMST)';
-                    }
-                }
-
                 renderDeveloperTable();
 
                 $('#dev-pic-select').val('').trigger('change');
@@ -511,13 +466,10 @@ export async function initDeveloperAssignment(row, empNo) {
                 $('#dev-is-itgc-input').prop('checked', false);
                 setFeedback(
                     FEEDBACK_SEL,
-                    `เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว${flowNotice}`,
+                    'เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว',
                     'success',
                 );
-                await showMessage(
-                    `เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว${flowNotice}`,
-                    'success',
-                );
+                await showMessage('เพิ่มผู้รับผิดชอบเรียบร้อยแล้ว', 'success');
             } catch (err) {
                 console.error('Error adding developer:', err);
                 setFeedback(
@@ -571,7 +523,7 @@ export async function initDeveloperAssignment(row, empNo) {
             }
         });
 
-    if (!isNonProject) {
+    if (isProject) {
         await refreshLinkedForms();
         renderForm2Banner();
         renderDeveloperTable();

@@ -317,11 +317,11 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('.form-roi').first()).toBeVisible();
 
             // Select Request Type 3 (Fixed Error Program) -> hides .form-roi
-            await page.locator('input.request-type[value="3"]').click();
+            await page.locator('input.job-type[value="3"]').click();
             await expect(page.locator('.form-roi').first()).toBeHidden();
 
             // Select Request Type 2 (Modify Program) -> shows .form-roi again
-            await page.locator('input.request-type[value="2"]').click();
+            await page.locator('input.job-type[value="2"]').click();
             await expect(page.locator('.form-roi').first()).toBeVisible();
 
             // Check detail character counter
@@ -458,9 +458,9 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             );
 
             // Select Request Type 3 (Fixed Error Program) so ROI fields are not required
-            await page.locator('input.request-type[value="3"]').click();
+            await page.locator('input.job-type[value="3"]').click();
 
-            await page.locator('input[name="program_name"]').fill('SCM System');
+            await page.locator('input[name="system_name"]').fill('SCM System');
             await page
                 .locator('input[name="title"]')
                 .fill('New Auto PO Module');
@@ -730,7 +730,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 page.locator('#form-header-inputted .name'),
             ).toContainText(MOCK_USERS['24008'].SNAME);
             await expect(
-                page.locator('input[name="program_name"]'),
+                page.locator('input[name="system_name"]'),
             ).toHaveValue('Webflow System');
             await expect(page.locator('input[name="title"]')).toHaveValue(
                 'Automate IS-DEV Requisition Approval',
@@ -1171,13 +1171,26 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await expect(page.locator('#step01-dev-count')).toHaveText('0 คน');
         });
 
-        test('show() at CEXTDATA == 01 with JOBTYPE not in [1, 2] enforces 1-dev limit, sends/displays IS_ITGC, and updates Step 10 on approve', async ({
+        test('show() at CEXTDATA == 01 with JOBTYPE not in [1, 2] enforces 1-dev limit, sends/displays IS_ITGC, updates Step 10 on approve, and never triggers FORM-2', async ({
             page,
         }) => {
             const addPayloads = [];
             let updateFlowPayload = null;
             let deleteFlowStepCalled = false;
             let doactionPayload = null;
+            let autoCreateForm2Called = false;
+
+            await page.route(
+                '**/form/is/is-form2/auto-create',
+                async (route) => {
+                    autoCreateForm2Called = true;
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ idempotent: false }),
+                    });
+                },
+            );
 
             await page.route('**/users/search/**', async (route) => {
                 await route.fulfill({
@@ -1384,6 +1397,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await doactionPromise;
 
             expect(deleteFlowStepCalled).toBe(false);
+            expect(autoCreateForm2Called).toBe(false);
             expect(updateFlowPayload).toEqual({
                 condition: {
                     NFRMNO: 13,
@@ -1399,14 +1413,15 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             expect(doactionPayload.ACTION).toBe('approve');
         });
 
-        test('show() at CEXTDATA == 01 with JOBTYPE in [1, 2] allows multi-dev, omits IS_ITGC, and removes Step 10 on approve', async ({
+        test('show() at CEXTDATA == 01 with JOBTYPE in [1, 2] allows multi-dev, omits IS_ITGC, removes Step 10 on approve, and auto-creates FORM-2 only after approval completes', async ({
             page,
         }) => {
             let addPayload = null;
             let updateFlowCalled = false;
             let deleteFlowStepPayload = null;
             let doactionPayload = null;
-            let autoCreateForm2Called = false;
+            let autoCreateForm2Payload = null;
+            const callOrder = [];
 
             await page.route('**/users/search/**', async (route) => {
                 await route.fulfill({
@@ -1453,7 +1468,8 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await page.route(
                 '**/form/is/is-form2/auto-create',
                 async (route) => {
-                    autoCreateForm2Called = true;
+                    callOrder.push('autoCreateForm2');
+                    autoCreateForm2Payload = route.request().postDataJSON();
                     await route.fulfill({
                         status: 200,
                         contentType: 'application/json',
@@ -1472,6 +1488,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             });
 
             await page.route('**/flow/deleteFlowStep', async (route) => {
+                callOrder.push('deleteFlowStep');
                 deleteFlowStepPayload = route.request().postDataJSON();
                 await route.fulfill({
                     status: 200,
@@ -1481,6 +1498,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             });
 
             await page.route('**/flow/doaction', async (route) => {
+                callOrder.push('doaction');
                 doactionPayload = route.request().postDataJSON();
                 await route.fulfill({
                     status: 200,
@@ -1571,28 +1589,34 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             const addPromise = page.waitForResponse(
                 '**/form/is/is-dev/assignment/add',
             );
-            const autoCreatePromise = page.waitForResponse(
-                '**/form/is/is-form2/auto-create',
-            );
             await page.locator('#btn-add-developer').click();
             await addPromise;
-            await autoCreatePromise;
 
             expect(addPayload.IS_ITGC).toBeUndefined();
-            expect(autoCreateForm2Called).toBe(true);
+            // Adding developer must NOT trigger FORM-2 prematurely
+            expect(autoCreateForm2Payload).toBeNull();
             // Multi-developer allowed: button remains enabled
             await expect(page.locator('#btn-add-developer')).toBeEnabled();
 
-            // Approve -> Branch B: delete Step 10 via deleteFlowStep, then doaction (CST = 2)
+            // Approve -> Branch B: delete Step 10 via deleteFlowStep, then doaction (CST = 2), then auto-create FORM-2
             const deleteStepPromise = page.waitForResponse(
                 '**/flow/deleteFlowStep',
             );
             const doactionPromise = page.waitForResponse('**/flow/doaction');
+            const autoCreatePromise = page.waitForResponse(
+                '**/form/is/is-form2/auto-create',
+            );
             await page.locator('#form-approve').click();
             await deleteStepPromise;
             await doactionPromise;
+            await autoCreatePromise;
 
             expect(updateFlowCalled).toBe(false);
+            expect(callOrder).toEqual([
+                'deleteFlowStep',
+                'doaction',
+                'autoCreateForm2',
+            ]);
             expect(deleteFlowStepPayload).toEqual({
                 NFRMNO: 13,
                 VORGNO: '050601',
@@ -1602,6 +1626,15 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 CSTEPNO: '10',
             });
             expect(doactionPayload.ACTION).toBe('approve');
+            expect(autoCreateForm2Payload).toEqual({
+                REF_NFRMNO: 13,
+                REF_VORGNO: '050601',
+                REF_CYEAR: '25',
+                REF_CYEAR2: CURRENT_YEAR,
+                REF_NRUNNO: 101,
+                APPROVER_EMPNO: '11001',
+                CREATED_BY: '11001',
+            });
         });
     });
 });
@@ -1683,12 +1716,12 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
 
         // 1. Request Detail
         // Select Windows Application
-        await page.locator('input[name="system_name"]').nth(1).check();
+        await page.locator('#windows').check();
         // Select Request Type 1: New Program/Additional Request
-        await page.locator('input.request-type[value="1"]').check();
+        await page.locator('input.job-type[value="1"]').check();
 
         await page
-            .locator('input[name="program_name"]')
+            .locator('input[name="system_name"]')
             .fill('AMEC Smart Purchase Requisition & Budget Control (e-PR)');
         await page
             .locator('input[name="title"]')
@@ -1832,7 +1865,7 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
         );
         await page.locator('#form-submit').click();
         const response = await createResponsePromise;
-        const responseBody = await response.text();
+        const responseBody = await response.text().catch(() => '');
         console.log(
             'Real createFormIsDev response:',
             response.status(),
@@ -1860,7 +1893,7 @@ test.describe('Real API Integration: Create IS-DEV Form with Realistic Data', ()
             .toBeGreaterThan(1);
 
         await page
-            .locator('input[name="program_name"]')
+            .locator('input[name="system_name"]')
             .fill('AMEC Warehouse Barcode & Inventory Tracking');
         await page
             .locator('input[name="title"]')
