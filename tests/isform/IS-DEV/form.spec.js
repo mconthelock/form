@@ -1292,7 +1292,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                             flow: [
                                 {
                                     CSTEPNO: '--',
-                                    CSTEPNEXTNO: '03',
+                                    CSTEPNEXTNO: '10',
                                     CSTEPST: '5',
                                     CEXTDATA: null,
                                     VAPVNO: '24008',
@@ -1300,8 +1300,8 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                                     steps: { VNAME: 'Requester' },
                                 },
                                 {
-                                    CSTEPNO: '03',
-                                    CSTEPNEXTNO: '10',
+                                    CSTEPNO: '10',
+                                    CSTEPNEXTNO: '26',
                                     CSTEPST: '3',
                                     CEXTDATA: '01',
                                     VAPVNO: '11001',
@@ -1309,12 +1309,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                                     steps: { VNAME: 'IS Section Manager' },
                                 },
                                 {
-                                    CSTEPNO: '10',
+                                    CSTEPNO: '26',
                                     CSTEPNEXTNO: '00',
                                     CSTEPST: '1',
-                                    CEXTDATA: null,
-                                    VAPVNO: '00000',
-                                    VREPNO: '00000',
+                                    CEXTDATA: '02',
+                                    VAPVNO: 'SYSTEM',
+                                    VREPNO: 'SYSTEM',
                                     steps: { VNAME: 'SYSTEM' },
                                 },
                             ],
@@ -1405,7 +1405,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                     CYEAR: '25',
                     CYEAR2: CURRENT_YEAR,
                     NRUNNO: 101,
-                    CSTEPNO: '10',
+                    CSTEPNO: '26',
                 },
                 VAPVNO: '24008',
                 VREPNO: '24008',
@@ -1533,7 +1533,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                             flow: [
                                 {
                                     CSTEPNO: '--',
-                                    CSTEPNEXTNO: '03',
+                                    CSTEPNEXTNO: '10',
                                     CSTEPST: '5',
                                     CEXTDATA: null,
                                     VAPVNO: '24008',
@@ -1541,8 +1541,8 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                                     steps: { VNAME: 'Requester' },
                                 },
                                 {
-                                    CSTEPNO: '03',
-                                    CSTEPNEXTNO: '10',
+                                    CSTEPNO: '10',
+                                    CSTEPNEXTNO: '26',
                                     CSTEPST: '3',
                                     CEXTDATA: '01',
                                     VAPVNO: '11001',
@@ -1550,12 +1550,12 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                                     steps: { VNAME: 'IS Section Manager' },
                                 },
                                 {
-                                    CSTEPNO: '10',
+                                    CSTEPNO: '26',
                                     CSTEPNEXTNO: '00',
                                     CSTEPST: '1',
-                                    CEXTDATA: null,
-                                    VAPVNO: '00000',
-                                    VREPNO: '00000',
+                                    CEXTDATA: '02',
+                                    VAPVNO: 'SYSTEM',
+                                    VREPNO: 'SYSTEM',
                                     steps: { VNAME: 'SYSTEM' },
                                 },
                             ],
@@ -1583,8 +1583,32 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 .selectOption('24008', { force: true });
             await page.locator('#dev-title-input').fill('Build new module');
             await page.locator('#dev-plantime-input').fill('40');
-            await page.locator('#dev-planstart-input').fill('2026-12-01');
-            await page.locator('#dev-planend-input').fill('2026-12-15');
+
+            // JOBTYPE 1-2 must use month picker (Year + Month)
+            const pickerMeta = await page.evaluate(() => {
+                const startFp =
+                    document.querySelector('#dev-planstart-input')?._flatpickr;
+                const endFp =
+                    document.querySelector('#dev-planend-input')?._flatpickr;
+                startFp?.setDate('2026-12-01', true);
+                endFp?.setDate('2027-02-01', true);
+                return {
+                    startAlt: Boolean(startFp?.config?.altInput),
+                    endAlt: Boolean(endFp?.config?.altInput),
+                    startFmt: startFp?.config?.dateFormat,
+                    endFmt: endFp?.config?.dateFormat,
+                    startHasPlugin: (startFp?.config?.plugins?.length ?? 0) > 0,
+                    endHasPlugin: (endFp?.config?.plugins?.length ?? 0) > 0,
+                };
+            });
+            expect(pickerMeta).toEqual({
+                startAlt: true,
+                endAlt: true,
+                startFmt: 'Y-m-01',
+                endFmt: 'Y-m-01',
+                startHasPlugin: true,
+                endHasPlugin: true,
+            });
 
             const addPromise = page.waitForResponse(
                 '**/form/is/is-dev/assignment/add',
@@ -1593,6 +1617,14 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             await addPromise;
 
             expect(addPayload.IS_ITGC).toBeUndefined();
+            expect(addPayload.DEV_PLANSTART).toBe('2026-12-01');
+            expect(addPayload.DEV_PLANEND).toBe('2027-02-01');
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('2026-Dec');
+            await expect(
+                page.locator('#table-dev-assignment tbody'),
+            ).toContainText('2027-Feb');
             // Adding developer must NOT trigger FORM-2 prematurely
             expect(autoCreateForm2Payload).toBeNull();
             // Multi-developer allowed: button remains enabled
@@ -1623,7 +1655,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 CYEAR: '25',
                 CYEAR2: CURRENT_YEAR,
                 NRUNNO: 101,
-                CSTEPNO: '10',
+                CSTEPNO: '26',
             });
             expect(doactionPayload.ACTION).toBe('approve');
             expect(autoCreateForm2Payload).toEqual({

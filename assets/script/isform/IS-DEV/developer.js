@@ -9,7 +9,6 @@ import {
     addDeveloperIsDev,
     deleteDeveloperIsDev,
     getForm2ByForm1,
-    getForm3ByForm1,
 } from './data.js';
 import {
     TARGET_APPROVER_DEPT,
@@ -43,7 +42,6 @@ let devAssignState = {
     developers: [],
     candidates: [],
     form2: null,
-    form3BySeq: {},
 };
 
 export function getAssignedDeveloperPic() {
@@ -109,52 +107,6 @@ function renderForm2Banner() {
     $banner.removeClass('hidden');
 }
 
-function buildForm3Url(f3, empNo) {
-    const base =
-        f3?.form?.formmst?.VFORMPAGE ||
-        `${window.location.origin}/form/isform/FORM-3/form/main`;
-    const sep = base.includes('?') ? '&' : '?';
-    const empParam = empNo ? `&empno=${encodeURIComponent(empNo)}` : '';
-    return `${base}${sep}no=${encodeURIComponent(f3.NFRMNO)}&orgNo=${encodeURIComponent(f3.VORGNO)}&y=${encodeURIComponent(f3.CYEAR)}&y2=${encodeURIComponent(f3.CYEAR2)}&runNo=${encodeURIComponent(f3.NRUNNO)}${empParam}`;
-}
-
-function renderForm3Cell(seq) {
-    const f3 = devAssignState.form3BySeq[String(seq)];
-    if (!f3) {
-        const waitingMsg =
-            devAssignState.form2 && String(devAssignState.form2.STATUS) !== '2'
-                ? 'รอสรุป Spec (FORM-2)'
-                : 'ยังไม่มี FORM-3';
-        return `<td class="text-center text-gray-400 text-xs">${escapeHtml(waitingMsg)}</td>`;
-    }
-    const cst = String(f3.form?.CST ?? f3.STATUS ?? '0');
-    const statusMap = {
-        0: { label: 'Draft', cls: 'badge-warning' },
-        1: { label: 'In Progress', cls: 'badge-info' },
-        2: { label: 'Approved', cls: 'badge-success' },
-        3: { label: 'Rejected', cls: 'badge-error' },
-    };
-    const st = statusMap[cst] || { label: 'Draft', cls: 'badge-ghost' };
-    const vaname = f3.form?.formmst?.VANAME || 'IS-FORM3';
-    const runStr = String(f3.NRUNNO ?? '').padStart(6, '0');
-    const formNo = `${vaname}-${f3.CYEAR2}-${runStr}`;
-    const url = buildForm3Url(f3, devAssignState.empNo);
-    const totalHrs = Number(f3.TOTAL_PLAN_HOURS ?? 0);
-
-    return `<td class="text-center">
-        <div class="flex flex-col items-center gap-1">
-            <a href="${escapeHtml(url)}" target="_blank" rel="noopener"
-                class="link link-primary font-mono text-xs font-semibold">
-                ${escapeHtml(formNo)}
-            </a>
-            <div class="flex items-center gap-1">
-                <span class="badge badge-sm ${st.cls}">${escapeHtml(st.label)}</span>
-                <span class="text-xs text-gray-500 font-mono">${escapeHtml(totalHrs)}h</span>
-            </div>
-        </div>
-    </td>`;
-}
-
 async function refreshLinkedForms() {
     const keys = getFormKeys({ numeric: true });
     const refPayload = {
@@ -176,29 +128,14 @@ async function refreshLinkedForms() {
     } catch (err) {
         console.warn('Unable to load linked IS-FORM2 record:', err);
     }
-
-    try {
-        const list = await getForm3ByForm1(refPayload);
-        const map = {};
-        if (Array.isArray(list)) {
-            list.forEach((item) => {
-                const key = String(item.REF_DEV_SEQ ?? '');
-                if (!key) return;
-                if (!map[key] || String(item.form?.CST) !== '3') {
-                    map[key] = item;
-                }
-            });
-        }
-        devAssignState.form3BySeq = map;
-    } catch (err) {
-        console.warn('Unable to load linked IS-FORM3 records:', err);
-    }
 }
 
-function formatPlanDate(value) {
+function formatPlanDate(value, { monthOnly = false } = {}) {
     if (!value) return '-';
     const d = dayjs(value);
-    return d.isValid() ? d.format('YYYY-MM-DD') : String(value);
+    return d.isValid()
+        ? d.format(monthOnly ? 'YYYY-MMM' : 'YYYY-MM-DD')
+        : String(value);
 }
 
 function renderDeveloperTable() {
@@ -210,7 +147,7 @@ function renderDeveloperTable() {
 
     if (devs.length === 0) {
         const colspan =
-            7 +
+            6 +
             (devAssignState.isNonProject ? 1 : 0) +
             (devAssignState.editable ? 1 : 0);
         $tbody.html(
@@ -248,11 +185,10 @@ function renderDeveloperTable() {
             <td class="text-center font-mono font-semibold">${escapeHtml(seq)}</td>
             <td>${escapeHtml(picLabel)}</td>
             <td>${escapeHtml(dev.DEV_TITLE ?? '-')}</td>
-            <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANSTART))}</td>
-            <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANEND))}</td>
+            <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANSTART, { monthOnly: devAssignState.isProject }))}</td>
+            <td class="text-center font-mono">${escapeHtml(formatPlanDate(dev.DEV_PLANEND, { monthOnly: devAssignState.isProject }))}</td>
             <td class="text-right font-mono">${escapeHtml(Number.isFinite(planTime) ? planTime : '-')}</td>
             ${itgcCell}
-            ${renderForm3Cell(seq)}
             ${actionCell}
         </tr>`;
     });
@@ -297,7 +233,6 @@ export async function initDeveloperAssignment(row, empNo) {
         developers,
         candidates: [],
         form2: null,
-        form3BySeq: {},
     };
 
     if (!isEditable && developers.length === 0) {
@@ -351,18 +286,29 @@ export async function initDeveloperAssignment(row, empNo) {
             width: '100%',
         });
 
-        if (!$('#dev-planstart-input')[0]?._flatpickr) {
+        const datePickerOpts = isProject
+            ? {
+                  mode: 'month',
+                  altInput: true,
+                  altFormat: 'Y-M',
+                  dateFormat: 'Y-m-01',
+                  allowInput: true,
+              }
+            : {
+                  dateFormat: 'Y-m-d',
+                  allowInput: true,
+              };
+        const datePlaceholder = isProject ? 'YYYY-MMM' : 'YYYY-MM-DD';
+
+        for (const selector of ['#dev-planstart-input', '#dev-planend-input']) {
+            const $input = $(selector);
+            if ($input[0]?._flatpickr) {
+                $input[0]._flatpickr.destroy();
+            }
+            $input.attr('placeholder', datePlaceholder);
             setDatePicker({
-                element: '#dev-planstart-input',
-                dateFormat: 'Y-m-d',
-                allowInput: true,
-            });
-        }
-        if (!$('#dev-planend-input')[0]?._flatpickr) {
-            setDatePicker({
-                element: '#dev-planend-input',
-                dateFormat: 'Y-m-d',
-                allowInput: true,
+                element: selector,
+                ...datePickerOpts,
             });
         }
     }
@@ -405,12 +351,19 @@ export async function initDeveloperAssignment(row, empNo) {
                 ],
                 [
                     !devPlanStart || !devPlanEnd,
-                    'กรุณาระบุวันที่ Plan Start และ Plan End',
+                    devAssignState.isProject
+                        ? 'กรุณาระบุเดือน/ปี Plan Start และ Plan End'
+                        : 'กรุณาระบุวันที่ Plan Start และ Plan End',
                     null,
                 ],
                 [
-                    dayjs(devPlanEnd).isBefore(dayjs(devPlanStart), 'day'),
-                    'วันที่ Plan End ต้องไม่น้อยกว่า Plan Start',
+                    dayjs(devPlanEnd).isBefore(
+                        dayjs(devPlanStart),
+                        devAssignState.isProject ? 'month' : 'day',
+                    ),
+                    devAssignState.isProject
+                        ? 'เดือน/ปี Plan End ต้องไม่น้อยกว่า Plan Start'
+                        : 'วันที่ Plan End ต้องไม่น้อยกว่า Plan Start',
                     '#dev-planend-input',
                 ],
             ];

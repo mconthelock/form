@@ -18,7 +18,7 @@ import { initInvestmentTable } from './investment.js';
 import {
     DEFAULT_FORM_MST,
     REQUEST_TYPE_LABELS,
-    SYSTEM_STEP_NO,
+    findSystemStep,
     isProjectJobType,
     isNonProjectJobType,
     escapeHtml,
@@ -68,18 +68,14 @@ async function handleFormAction({ action, remark }) {
             if (!(await syncStep01ApproverBeforeApprove())) return;
             if (!(await validateDeveloperAssignmentBeforeApprove())) return;
 
-            const { isApprover, isCextdata01 } = getActiveApprovalContext(
-                viewContext.form,
-                viewContext.empNo,
-            );
+            const { isApprover, isCextdata01, currentStep } =
+                getActiveApprovalContext(viewContext.form, viewContext.empNo);
             if (isApprover && isCextdata01) {
                 const flowList = Array.isArray(viewContext.form?.flow)
                     ? viewContext.form.flow
                     : [];
-                const hasSystemStep = flowList.some(
-                    (step) =>
-                        String(step.CSTEPNO ?? '').trim() === SYSTEM_STEP_NO,
-                );
+                const systemStep = findSystemStep(flowList, currentStep);
+                const systemStepNo = String(systemStep?.CSTEPNO ?? '').trim();
 
                 if (isNonProjectJobType(viewContext.jobType)) {
                     const devPic = getAssignedDeveloperPic();
@@ -89,11 +85,17 @@ async function handleFormAction({ action, remark }) {
                         );
                         return;
                     }
+                    if (!systemStepNo) {
+                        await showMessage(
+                            'ไม่พบขั้นตอนถัดไป (SYSTEM) สำหรับอัปเดตผู้อนุมัติ',
+                        );
+                        return;
+                    }
                     const repEmpNo = await resolveRepresent(devPic);
                     const updateRes = await updateFlow({
                         condition: {
                             ...getFormKeys({ numeric: true }),
-                            CSTEPNO: SYSTEM_STEP_NO,
+                            CSTEPNO: systemStepNo,
                         },
                         VAPVNO: devPic,
                         VREPNO: repEmpNo,
@@ -101,20 +103,20 @@ async function handleFormAction({ action, remark }) {
                     if (updateRes === false || updateRes?.status === false) {
                         await showMessage(
                             updateRes?.message ||
-                                'ไม่สามารถอัปเดตผู้อนุมัติขั้นตอน Step 10 (SYSTEM) ได้',
+                                `ไม่สามารถอัปเดตผู้อนุมัติขั้นตอน Step ${systemStepNo} (SYSTEM) ได้`,
                         );
                         return;
                     }
                 } else if (isProjectJobType(viewContext.jobType)) {
-                    if (hasSystemStep) {
+                    if (systemStepNo) {
                         const delRes = await deleteFlowStep({
                             ...getFormKeys({ numeric: true }),
-                            CSTEPNO: SYSTEM_STEP_NO,
+                            CSTEPNO: systemStepNo,
                         });
                         if (delRes === false || delRes?.status === false) {
                             await showMessage(
                                 delRes?.message ||
-                                    'ไม่สามารถลบขั้นตอน Step 10 (SYSTEM) ได้',
+                                    `ไม่สามารถลบขั้นตอน Step ${systemStepNo} (SYSTEM) ได้`,
                             );
                             return;
                         }

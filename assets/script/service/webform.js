@@ -1,3 +1,5 @@
+import { fetchUtils } from '@amec/webasset/api/fetch-utils';
+
 export function getAmecUsers() {
     return new Promise((resolve, reject) => {
         $.ajax({
@@ -194,5 +196,12 @@ export async function getFlowMaster(no, vorgno, cyear) {
                 reject(err);
             },
         });
+    });
+}
+
+export async function getStepMaster() {
+    return fetchUtils({
+        url: `${process.env.APP_API}/formmst/step/all`,
+        method: 'GET',
     });
 }

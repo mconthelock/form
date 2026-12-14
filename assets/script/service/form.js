@@ -1,6 +1,36 @@
 import { displayEmpInfo } from '@amec/webasset/indexDB';
 import { showMessage } from '@amec/webasset/utils';
 import dayjs from 'dayjs';
+import { getStepMaster } from './webform';
+
+let stepMasterMapPromise = null;
+
+async function getStepMasterMap() {
+    if (!stepMasterMapPromise) {
+        stepMasterMapPromise = getStepMaster()
+            .then((list) => {
+                const map = new Map();
+                const items = Array.isArray(list)
+                    ? list
+                    : Array.isArray(list?.data)
+                      ? list.data
+                      : [];
+                for (const item of items) {
+                    const cno = String(item?.CNO ?? '').trim();
+                    const vname = String(item?.VNAME ?? '').trim();
+                    if (cno && vname) {
+                        map.set(cno, vname);
+                    }
+                }
+                return map;
+            })
+            .catch(() => {
+                stepMasterMapPromise = null;
+                return new Map();
+            });
+    }
+    return stepMasterMapPromise;
+}
 
 export async function setRequester() {
     const inputuser = $('#EMPNO').val();
@@ -336,9 +366,28 @@ function sortFlowSteps(flow) {
 }
 
 export async function formFlowApproval(data) {
-    const getStepName = (dt) =>
-        dt?.steps?.VNAME ||
-        (dt?.CSTEPNO == '--' ? 'Requester' : `Step ${dt?.CSTEPNO ?? ''}`);
+    const getInlineStepName = (dt) =>
+        String(
+            dt?.STEPMST?.VNAME ||
+                dt?.stepmst?.VNAME ||
+                dt?.steps?.VNAME ||
+                '',
+        ).trim();
+
+    const orderedFlow = sortFlowSteps(data.flow);
+    const needsStepMaster = orderedFlow.some((dt) => !getInlineStepName(dt));
+    const stepMasterMap = needsStepMaster
+        ? await getStepMasterMap()
+        : new Map();
+
+    const getStepName = (dt) => {
+        const inlineName = getInlineStepName(dt);
+        if (inlineName) return inlineName;
+        const stepNo = String(dt?.CSTEPNO ?? '').trim();
+        const masterName = stepMasterMap.get(stepNo);
+        if (masterName) return masterName;
+        return stepNo === '--' ? 'Requester' : `Step ${stepNo}`;
+    };
 
     const safeEmpInfo = async (empno) => {
         const code = String(empno ?? '').trim();
@@ -547,87 +596,27 @@ export async function formFlowApproval(data) {
         }
     };
 
-    const renderDebugFlow = (flowList) => {
-        const $debugFlow = $('#debug-flow');
-        if (!$debugFlow.length) return;
-
-        const currentUrl = new URL(window.location.href);
-        const currentEmp = String(
-            currentUrl.searchParams.get('empno') || $('#EMPNO').val() || '',
-        ).trim();
-
-        const buildApproveUrl = (empCode) => {
-            const url = new URL(window.location.href);
-            url.searchParams.set('empno', empCode);
-            url.searchParams.delete('mode');
-            return url.href;
-        };
-
-        const items = flowList
-            .map((dt, idx) => {
-                const apvNo = String(dt.VAPVNO ?? '').trim();
-                const repNo = String(dt.VREPNO ?? '').trim();
-                if (!apvNo || apvNo.toUpperCase() === 'SYSTEM') return '';
-
-                const st = parseInt(dt.CSTEPST);
-                const isPending = st == 3;
-                const isApproved = st == 5;
-                const isRejected = st > 5;
-                const isCurrentUser = apvNo === currentEmp;
-
-                const statusBadge = isPending
-                    ? '<span class="badge badge-warning badge-xs">Pending</span>'
-                    : isApproved
-                      ? '<span class="badge badge-success badge-xs">Approved</span>'
-                      : isRejected
-                        ? '<span class="badge badge-error badge-xs">Rejected</span>'
-                        : dt.CSTEPNO == '--'
-                          ? '<span class="badge badge-ghost badge-xs">Submit</span>'
-                          : '';
-
-                const rowStyle = isPending
-                    ? 'bg-amber-50 border-amber-400'
-                    : isCurrentUser
-                      ? 'bg-blue-50 border-blue-300'
-                      : 'bg-white border-gray-300';
-
-                const repLink =
-                    repNo &&
-                    repNo !== apvNo &&
-                    repNo.toUpperCase() !== 'SYSTEM'
-                        ? `<a href="${buildApproveUrl(repNo)}" class="link link-secondary text-xs font-mono ml-2" title="Open as Represent">Rep: ${repNo}</a>`
-                        : '';
-
-                return `<li class="flex flex-col gap-0.5 p-2 rounded border ${rowStyle}">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-xs font-semibold text-gray-600 truncate">${idx + 1}. ${getStepName(dt)}</span>
-                        ${statusBadge}
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <a href="${buildApproveUrl(apvNo)}" class="link link-primary font-mono text-sm font-bold hover:underline">${apvNo}${isCurrentUser ? ' (Current)' : ''}</a>
-                        ${repLink}
-                    </div>
-                </li>`;
-            })
-            .filter(Boolean)
-            .join('');
-
-        if (!items) {
-            $debugFlow.empty();
-            return;
-        }
-
-        $debugFlow.html(`
-            <div class="text-xs font-bold uppercase text-gray-600 mb-2">Flow Approvers (Click to Switch)</div>
-            <ul class="flex flex-col gap-1.5">${items}</ul>
-        `);
+    const notifyDebugFlow = (flowList) => {
+        window.__debugFlowData = flowList;
+        document.dispatchEvent(
+            new CustomEvent('debugger:flow-updated', {
+                detail: { flow: flowList },
+            }),
+        );
     };
 
-    const orderedFlow = sortFlowSteps(data.flow);
-    await currentStep({ ...data, flow: orderedFlow });
-    setStepInfo(orderedFlow);
-    await setStepTable(orderedFlow);
-    renderDebugFlow(orderedFlow);
+    const enrichedFlow = orderedFlow.map((dt) => {
+        if (getInlineStepName(dt)) return dt;
+        const stepNo = String(dt?.CSTEPNO ?? '').trim();
+        const masterName = stepMasterMap.get(stepNo);
+        if (!masterName) return dt;
+        return { ...dt, STEPMST: { CNO: stepNo, VNAME: masterName } };
+    });
+
+    await currentStep({ ...data, flow: enrichedFlow });
+    setStepInfo(enrichedFlow);
+    await setStepTable(enrichedFlow);
+    notifyDebugFlow(enrichedFlow);
 }
 
 export async function formApprovalBtn(form, opt = {}) {

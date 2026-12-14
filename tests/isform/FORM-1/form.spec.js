@@ -444,7 +444,7 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                                 flow: [
                                     {
                                         CSTEPNO: '--',
-                                        CSTEPNEXTNO: '03',
+                                        CSTEPNEXTNO: '10',
                                         CSTEPST: '5',
                                         CEXTDATA: null,
                                         VAPVNO: '24008',
@@ -452,8 +452,8 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                                         steps: { VNAME: 'Requester' },
                                     },
                                     {
-                                        CSTEPNO: '03',
-                                        CSTEPNEXTNO: '10',
+                                        CSTEPNO: '10',
+                                        CSTEPNEXTNO: '26',
                                         CSTEPST: '3',
                                         CEXTDATA: '01',
                                         VAPVNO: '11001',
@@ -461,12 +461,12 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                                         steps: { VNAME: 'IS Section Manager' },
                                     },
                                     {
-                                        CSTEPNO: '10',
+                                        CSTEPNO: '26',
                                         CSTEPNEXTNO: '00',
                                         CSTEPST: '1',
-                                        CEXTDATA: null,
-                                        VAPVNO: '00000',
-                                        VREPNO: '00000',
+                                        CEXTDATA: '02',
+                                        VAPVNO: 'SYSTEM',
+                                        VREPNO: 'SYSTEM',
                                         steps: { VNAME: 'SYSTEM' },
                                     },
                                 ],
@@ -488,8 +488,14 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                 .selectOption('24008', { force: true });
             await page.locator('#dev-title-input').fill('Annual Plan Core');
             await page.locator('#dev-plantime-input').fill('32');
-            await page.locator('#dev-planstart-input').fill('2026-12-01');
-            await page.locator('#dev-planend-input').fill('2026-12-10');
+            await page.evaluate(() => {
+                document
+                    .querySelector('#dev-planstart-input')
+                    ?._flatpickr?.setDate('2026-12-01', true);
+                document
+                    .querySelector('#dev-planend-input')
+                    ?._flatpickr?.setDate('2027-01-01', true);
+            });
 
             const addPromise = page.waitForResponse(
                 '**/form/is/is-dev/assignment/add',
@@ -522,7 +528,7 @@ test.describe('FORM-1 Form Controller (application/controllers/isform/FORM-1/For
                 CYEAR: '25',
                 CYEAR2: CURRENT_YEAR,
                 NRUNNO: 202,
-                CSTEPNO: '10',
+                CSTEPNO: '26',
             });
             expect(autoCreateForm2Payload).toEqual({
                 REF_NFRMNO: 13,

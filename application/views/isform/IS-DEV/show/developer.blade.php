@@ -96,7 +96,6 @@
                     <th class="w-32 text-center">Plan End</th>
                     <th class="w-32 text-right">Plan Time (Hrs)</th>
                     <th class="dev-itgc-col hidden w-28 text-center">ITGC</th>
-                    <th class="w-52 text-center">FORM-3 Schedule</th>
                     <th class="dev-action-col hidden w-20 text-center">Action</th>
                 </tr>
             </thead>

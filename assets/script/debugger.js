@@ -1,3 +1,6 @@
+import { doaction, getFlowTree } from '@amec/webasset/api/webform';
+import { showConfirm, showMessage } from '@amec/webasset/utils';
+
 $('#debug-create').click(function () {
     const { fno, vorgno, cyear, cyear2, runno, empno, bp, cleanUrl } =
         setParam();
@@ -749,3 +752,653 @@ function autoFillLeftForm() {
     // Pass 3: Fill textboxes, textareas, numbers, dates, times, etc.
     fillTextFields($scope, $debugWrapper);
 }
+
+/* ==========================================================================
+ * Flow Approvers & Sequential Batch Approve Debugger Utility
+ * Allows selecting approvers strictly in order (no skipping steps) and
+ * approving them sequentially to jump straight to a target test step.
+ * ========================================================================== */
+
+const debugFlowState = {
+    flow: [],
+    approvableSteps: [],
+    blockedBySystemIndex: null,
+    isRunning: false,
+};
+
+function escapeDebugHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sortDebugFlowSteps(flow) {
+    if (!Array.isArray(flow) || flow.length <= 1) return flow || [];
+
+    const byStepNo = new Map();
+    const nextStepSet = new Set();
+
+    for (const item of flow) {
+        const stepNo = String(item.CSTEPNO ?? '').trim();
+        const nextNo = String(item.CSTEPNEXTNO ?? '').trim();
+        if (!byStepNo.has(stepNo)) {
+            byStepNo.set(stepNo, []);
+        }
+        byStepNo.get(stepNo).push(item);
+        if (nextNo && nextNo !== '00') {
+            nextStepSet.add(nextNo);
+        }
+    }
+
+    let startStep = byStepNo.has('--')
+        ? '--'
+        : [...byStepNo.keys()].find((stepNo) => !nextStepSet.has(stepNo));
+
+    if (startStep === undefined) {
+        startStep = String(flow[0].CSTEPNO ?? '').trim();
+    }
+
+    const ordered = [];
+    const visited = new Set();
+    const queue = [startStep];
+
+    while (queue.length > 0) {
+        const currentKey = queue.shift();
+        if (!currentKey || currentKey === '00' || visited.has(currentKey)) {
+            continue;
+        }
+        const items = byStepNo.get(currentKey);
+        if (!items) continue;
+
+        visited.add(currentKey);
+        for (const item of items) {
+            ordered.push(item);
+            const nextKey = String(item.CSTEPNEXTNO ?? '').trim();
+            if (nextKey && nextKey !== '00' && !visited.has(nextKey)) {
+                queue.push(nextKey);
+            }
+        }
+    }
+
+    for (const item of flow) {
+        if (!ordered.includes(item)) {
+            ordered.push(item);
+        }
+    }
+
+    return ordered;
+}
+
+function getDebugStepName(dt) {
+    return (
+        dt?.STEPMST?.VNAME ||
+        dt?.stepmst?.VNAME ||
+        dt?.steps?.VNAME ||
+        dt?.VNAME ||
+        (dt?.CSTEPNO == '--' ? 'Requester' : `Step ${dt?.CSTEPNO ?? ''}`)
+    );
+}
+
+function buildDebugSwitchUrl(empCode) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('empno', empCode);
+    url.searchParams.delete('mode');
+    return url.href;
+}
+
+function buildApprovableSequence(flowList) {
+    const approvableMap = new Map();
+    const approvableSteps = [];
+    let blockedBySystemIndex = null;
+
+    const pendingIdx = flowList.findIndex(
+        (dt) => parseInt(dt.CSTEPST, 10) === 3,
+    );
+    if (pendingIdx === -1) {
+        return { approvableMap, approvableSteps, blockedBySystemIndex };
+    }
+
+    const indexByStepNo = new Map();
+    flowList.forEach((dt, idx) => {
+        const key = String(dt.CSTEPNO ?? '').trim();
+        if (!indexByStepNo.has(key)) {
+            indexByStepNo.set(key, []);
+        }
+        indexByStepNo.get(key).push(idx);
+    });
+
+    const visitedSteps = new Set();
+    const pendingStepNo = String(flowList[pendingIdx].CSTEPNO ?? '').trim();
+    const queue = [pendingStepNo];
+
+    while (queue.length > 0) {
+        const stepKey = queue.shift();
+        if (!stepKey || stepKey === '00' || visitedSteps.has(stepKey)) {
+            continue;
+        }
+        visitedSteps.add(stepKey);
+
+        const indices = indexByStepNo.get(stepKey) || [];
+        let hitSystem = false;
+        let hitRejected = false;
+
+        for (const i of indices) {
+            const dt = flowList[i];
+            const st = parseInt(dt.CSTEPST, 10);
+            const apvNo = String(dt.VAPVNO ?? '').trim();
+
+            if (st > 5) {
+                hitRejected = true;
+                break;
+            }
+            if (st === 5) continue;
+
+            if (!apvNo || apvNo.toUpperCase() === 'SYSTEM') {
+                blockedBySystemIndex = i;
+                hitSystem = true;
+                break;
+            }
+
+            const seqIndex = approvableSteps.length;
+            approvableSteps.push({
+                flowIndex: i,
+                seqIndex,
+                stepNo: stepKey,
+                stepName: getDebugStepName(dt),
+                apvNo,
+                repNo: String(dt.VREPNO ?? '').trim(),
+                isPending: st === 3,
+            });
+            approvableMap.set(i, seqIndex);
+
+            const nextKey = String(dt.CSTEPNEXTNO ?? '').trim();
+            if (nextKey && nextKey !== '00' && !visitedSteps.has(nextKey)) {
+                queue.push(nextKey);
+            }
+        }
+
+        if (hitSystem || hitRejected) {
+            break;
+        }
+    }
+
+    return { approvableMap, approvableSteps, blockedBySystemIndex };
+}
+
+function validateContiguousSelection(seqIndices) {
+    if (!Array.isArray(seqIndices) || seqIndices.length === 0) return false;
+    for (let i = 0; i < seqIndices.length; i++) {
+        if (seqIndices[i] !== i) return false;
+    }
+    return true;
+}
+
+function updateApproveSelectionUI() {
+    const $debugFlow = $('#debug-flow');
+    const $checkboxes = $debugFlow.find('.debug-approve-cb');
+    const selectedIndices = [];
+
+    $checkboxes.each(function () {
+        if (this.checked) {
+            selectedIndices.push(Number(this.dataset.seqIndex));
+        }
+    });
+    selectedIndices.sort((a, b) => a - b);
+
+    const count = selectedIndices.length;
+    const isValid = count > 0 && validateContiguousSelection(selectedIndices);
+    const $approveBtn = $('#debug-approve-selected');
+    const $clearBtn = $('#debug-approve-clear');
+    const $targetNote = $('#debug-approve-target');
+
+    $approveBtn
+        .prop('disabled', !isValid || debugFlowState.isRunning)
+        .text(count > 0 ? `Approve Selected (${count})` : 'Approve Selected');
+    $clearBtn.toggleClass('hidden', count === 0 || debugFlowState.isRunning);
+
+    if (!isValid) {
+        $targetNote.addClass('hidden').text('');
+        return;
+    }
+
+    const nextStep = debugFlowState.approvableSteps[count];
+    if (nextStep) {
+        $targetNote
+            .removeClass('hidden')
+            .text(`Next step: ${nextStep.stepName} (${nextStep.apvNo})`);
+    } else if (debugFlowState.blockedBySystemIndex !== null) {
+        $targetNote
+            .removeClass('hidden')
+            .text('Next step: SYSTEM (manual/auto step)');
+    } else {
+        $targetNote
+            .removeClass('hidden')
+            .text('Next step: Flow completed');
+    }
+}
+
+function syncSequentialCheckboxes(changedIdx, isChecked) {
+    const $checkboxes = $('#debug-flow .debug-approve-cb');
+
+    if (isChecked) {
+        for (let i = 0; i < changedIdx; i++) {
+            const $prev = $checkboxes.filter(`[data-seq-index="${i}"]`);
+            if (!$prev.prop('checked')) {
+                $checkboxes
+                    .filter(`[data-seq-index="${changedIdx}"]`)
+                    .prop('checked', false);
+                showMessage(
+                    'ไม่อนุญาตให้เลือกข้าม Step กรุณาเลือกตามลำดับขั้นตอน',
+                    'warning',
+                );
+                updateApproveSelectionUI();
+                return;
+            }
+        }
+        $checkboxes
+            .filter(`[data-seq-index="${changedIdx + 1}"]`)
+            .prop('disabled', false);
+    } else {
+        $checkboxes.each(function () {
+            const idx = Number(this.dataset.seqIndex);
+            if (idx > changedIdx) {
+                this.checked = false;
+                this.disabled = true;
+            }
+        });
+    }
+
+    updateApproveSelectionUI();
+}
+
+function setApproveControlsBusy(busy, statusText = '') {
+    debugFlowState.isRunning = busy;
+    const $debugFlow = $('#debug-flow');
+    const $status = $('#debug-approve-status');
+
+    if (busy) {
+        $debugFlow.find('.debug-approve-cb').prop('disabled', true);
+        $('#debug-approve-remark').prop('disabled', true);
+        $('#debug-approve-selected').prop('disabled', true);
+        $('#debug-approve-clear').addClass('hidden');
+        $status.removeClass('hidden').text(statusText);
+    } else {
+        $('#debug-approve-remark').prop('disabled', false);
+        const $checkboxes = $debugFlow.find('.debug-approve-cb');
+        let lastChecked = -1;
+        $checkboxes.each(function () {
+            const idx = Number(this.dataset.seqIndex);
+            if (this.checked) lastChecked = Math.max(lastChecked, idx);
+        });
+        $checkboxes.each(function () {
+            const idx = Number(this.dataset.seqIndex);
+            this.disabled = idx > lastChecked + 1;
+        });
+        $status.toggleClass('hidden', !statusText).text(statusText);
+        updateApproveSelectionUI();
+    }
+}
+
+function renderDebugFlow(rawFlow) {
+    const $debugFlow = $('#debug-flow');
+    if (!$debugFlow.length) return;
+
+    const flowList = sortDebugFlowSteps(rawFlow);
+    if (!flowList.length) {
+        debugFlowState.flow = [];
+        debugFlowState.approvableSteps = [];
+        debugFlowState.blockedBySystemIndex = null;
+        $debugFlow.empty();
+        return;
+    }
+
+    const { approvableMap, approvableSteps, blockedBySystemIndex } =
+        buildApprovableSequence(flowList);
+
+    debugFlowState.flow = flowList;
+    debugFlowState.approvableSteps = approvableSteps;
+    debugFlowState.blockedBySystemIndex = blockedBySystemIndex;
+
+    const currentUrl = new URL(window.location.href);
+    const currentEmp = String(
+        currentUrl.searchParams.get('empno') ||
+            $('#debug-empno').val() ||
+            $('#EMPNO').val() ||
+            '',
+    ).trim();
+
+    const items = flowList
+        .map((dt, idx) => {
+            const apvNo = String(dt.VAPVNO ?? '').trim();
+            const repNo = String(dt.VREPNO ?? '').trim();
+
+            if (!apvNo || apvNo.toUpperCase() === 'SYSTEM') {
+                if (idx === blockedBySystemIndex) {
+                    return `<li class="flex items-center justify-between gap-2 p-2 rounded border border-dashed border-gray-400 bg-gray-100 text-gray-600">
+                        <span class="text-xs font-semibold truncate">${idx + 1}. ${escapeDebugHtml(getDebugStepName(dt))} (SYSTEM)</span>
+                        <span class="badge badge-ghost badge-sm">Stop</span>
+                    </li>`;
+                }
+                return '';
+            }
+
+            const st = parseInt(dt.CSTEPST, 10);
+            const isPending = st === 3;
+            const isApproved = st === 5;
+            const isRejected = st > 5;
+            const isCurrentUser = apvNo === currentEmp;
+            const seqIndex = approvableMap.has(idx)
+                ? approvableMap.get(idx)
+                : null;
+
+            const statusBadge = isPending
+                ? '<span class="badge badge-warning badge-sm">Pending</span>'
+                : isApproved
+                  ? '<span class="badge badge-success badge-sm">Approved</span>'
+                  : isRejected
+                    ? '<span class="badge badge-error badge-sm">Rejected</span>'
+                    : dt.CSTEPNO == '--'
+                      ? '<span class="badge badge-ghost badge-sm">Submit</span>'
+                      : '<span class="badge badge-outline badge-sm">Waiting</span>';
+
+            const rowStyle = isPending
+                ? 'bg-amber-50 border-amber-400'
+                : isCurrentUser
+                  ? 'bg-blue-50 border-blue-300'
+                  : 'bg-white border-gray-300';
+
+            const repLink =
+                repNo &&
+                repNo !== apvNo &&
+                repNo.toUpperCase() !== 'SYSTEM'
+                    ? `<a href="${buildDebugSwitchUrl(repNo)}" class="link link-secondary text-xs font-mono ml-2" title="Open as Represent">Rep: ${escapeDebugHtml(repNo)}</a>`
+                    : '';
+
+            const checkboxHtml =
+                seqIndex !== null
+                    ? `<input type="checkbox"
+                            class="checkbox checkbox-sm checkbox-success debug-approve-cb mt-0.5 shrink-0"
+                            data-seq-index="${seqIndex}"
+                            ${seqIndex > 0 ? 'disabled' : ''}
+                            title="เลือกตามลำดับขั้นตอน (ห้ามข้าม Step)" />`
+                    : '';
+
+            return `<li class="flex items-start gap-2 p-2 rounded border ${rowStyle}">
+                ${checkboxHtml}
+                <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-sm font-semibold text-gray-700 truncate">${idx + 1}. ${escapeDebugHtml(getDebugStepName(dt))}</span>
+                        ${statusBadge}
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <a href="${buildDebugSwitchUrl(apvNo)}" class="link link-primary font-mono text-sm font-bold hover:underline">${escapeDebugHtml(apvNo)}${isCurrentUser ? ' (Current)' : ''}</a>
+                        ${repLink}
+                    </div>
+                </div>
+            </li>`;
+        })
+        .filter(Boolean)
+        .join('');
+
+    if (!items) {
+        $debugFlow.empty();
+        return;
+    }
+
+    const batchApproveControls =
+        approvableSteps.length > 0
+            ? `<div class="mt-3 pt-3 border-t border-gray-300 flex flex-col gap-2">
+                <div class="text-xs text-gray-600">เลือก Approvers ตามลำดับเพื่อ Approve อัตโนมัติ (ห้ามข้าม Step)</div>
+                <div id="debug-approve-target" class="text-xs font-medium text-blue-700 hidden"></div>
+                <input type="text" id="debug-approve-remark" class="input input-sm w-full bg-white" placeholder="Remark (optional)" />
+                <div class="flex items-center gap-2">
+                    <button type="button" class="btn btn-success btn-sm flex-1 text-white" id="debug-approve-selected" disabled>Approve Selected</button>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="debug-approve-clear">Clear</button>
+                </div>
+                <div id="debug-approve-status" class="text-xs text-gray-700 hidden"></div>
+            </div>`
+            : '';
+
+    $debugFlow.html(`
+        <div class="text-sm font-bold uppercase text-gray-700 mb-2">Flow Approvers (Click to Switch)</div>
+        <ul class="flex flex-col gap-1.5">${items}</ul>
+        ${batchApproveControls}
+    `);
+}
+
+async function fetchLiveFlow(formKeys) {
+    try {
+        const latestFlow = await getFlowTree(formKeys);
+        if (Array.isArray(latestFlow) && latestFlow.length) {
+            return sortDebugFlowSteps(latestFlow);
+        }
+    } catch {
+        // Ignore if getFlowTree is unavailable
+    }
+    return null;
+}
+
+async function resolveNextPendingApprover(formKeys, fallbackStep) {
+    const ordered = await fetchLiveFlow(formKeys);
+    if (ordered) {
+        const nextPending = ordered.find((dt) => {
+            const st = parseInt(dt.CSTEPST, 10);
+            const apvNo = String(dt.VAPVNO ?? '').trim();
+            return st === 3 && apvNo && apvNo.toUpperCase() !== 'SYSTEM';
+        });
+        if (nextPending) {
+            return String(nextPending.VAPVNO).trim();
+        }
+        return '';
+    }
+    return fallbackStep ? fallbackStep.apvNo : '';
+}
+
+async function loadDebugFlowFromApi() {
+    const { fno, vorgno, cyear, cyear2, runno } = setParam();
+    if (!fno || !vorgno || !cyear || !cyear2 || !runno) return;
+
+    try {
+        const flow = await getFlowTree({
+            NFRMNO: Number(fno),
+            VORGNO: String(vorgno).trim(),
+            CYEAR: String(cyear).trim(),
+            CYEAR2: String(cyear2).trim(),
+            NRUNNO: Number(runno),
+        });
+        if (Array.isArray(flow) && flow.length && !debugFlowState.isRunning) {
+            renderDebugFlow(flow);
+        }
+    } catch {
+        // Silently ignore when form has no flow or page is not a flow form
+    }
+}
+
+async function handleApproveSelected() {
+    if (debugFlowState.isRunning) return;
+
+    const selectedIndices = [];
+    $('#debug-flow .debug-approve-cb:checked').each(function () {
+        selectedIndices.push(Number(this.dataset.seqIndex));
+    });
+    selectedIndices.sort((a, b) => a - b);
+
+    if (!validateContiguousSelection(selectedIndices)) {
+        showMessage(
+            'ไม่อนุญาตให้เลือกข้าม Step กรุณาเลือกตามลำดับขั้นตอน',
+            'warning',
+        );
+        return;
+    }
+
+    const { fno, vorgno, cyear, cyear2, runno } = setParam();
+    if (!fno || !vorgno || !cyear || !cyear2 || !runno) {
+        showMessage('ข้อมูล Form Key ไม่ครบถ้วน ไม่สามารถ Approve ได้', 'error');
+        return;
+    }
+
+    const selectedSteps = selectedIndices
+        .map((idx) => debugFlowState.approvableSteps[idx])
+        .filter(Boolean);
+    const nextFallbackStep =
+        debugFlowState.approvableSteps[selectedSteps.length] || null;
+    const remark = String($('#debug-approve-remark').val() || '').trim();
+
+    const stepSummary = selectedSteps
+        .map(
+            (s, i) =>
+                `${i + 1}. ${escapeDebugHtml(s.stepName)} (${escapeDebugHtml(s.apvNo)})`,
+        )
+        .join('<br>');
+
+    const confirmed = await showConfirm({
+        title: `ยืนยันการ Approve (${selectedSteps.length} ขั้นตอน)`,
+        message: `<div class="text-left text-sm">ระบบจะดำเนินการ Approve ตามลำดับดังนี้:<br><div class="mt-2 font-mono">${stepSummary}</div></div>`,
+        acceptText: 'Approve',
+        cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    const formKeys = {
+        NFRMNO: Number(fno),
+        VORGNO: String(vorgno).trim(),
+        CYEAR: String(cyear).trim(),
+        CYEAR2: String(cyear2).trim(),
+        NRUNNO: Number(runno),
+    };
+
+    let approvedCount = 0;
+    let latestLiveFlow = null;
+    setApproveControlsBusy(
+        true,
+        `กำลังอนุมัติ (1/${selectedSteps.length})...`,
+    );
+
+    try {
+        for (let i = 0; i < selectedSteps.length; i++) {
+            const step = selectedSteps[i];
+            let targetEmpNo = step.apvNo;
+
+            const liveFlow = await fetchLiveFlow(formKeys);
+            if (liveFlow) {
+                latestLiveFlow = liveFlow;
+                const liveStep =
+                    liveFlow.find(
+                        (dt) =>
+                            String(dt.CSTEPNO ?? '').trim() === step.stepNo &&
+                            String(dt.VAPVNO ?? '').trim() === step.apvNo,
+                    ) ||
+                    liveFlow.find(
+                        (dt) => String(dt.CSTEPNO ?? '').trim() === step.stepNo,
+                    );
+
+                if (liveStep) {
+                    const liveSt = parseInt(liveStep.CSTEPST, 10);
+                    if (liveSt === 5) {
+                        // Already approved (e.g. auto-approved by backend when consecutive approver is the same)
+                        approvedCount++;
+                        continue;
+                    }
+                    if (liveSt !== 3) {
+                        const readyStep = liveFlow.find(
+                            (dt) => parseInt(dt.CSTEPST, 10) === 3,
+                        );
+                        if (!readyStep) {
+                            throw new Error(
+                                `Step "${step.stepName}" (${step.apvNo}) ไม่ได้อยู่ในสถานะรอ Approve และไม่พบ Ready step ใน Flow`,
+                            );
+                        }
+                        throw new Error(
+                            `Step "${step.stepName}" (${step.apvNo}) ยังไม่พร้อม Approve (ขั้นตอนที่รอ Approve จริงคือ Step ${readyStep.CSTEPNO}: ${readyStep.VAPVNO})`,
+                        );
+                    }
+                    targetEmpNo =
+                        String(liveStep.VAPVNO ?? '').trim() || step.apvNo;
+                }
+            }
+
+            setApproveControlsBusy(
+                true,
+                `กำลังอนุมัติ (${i + 1}/${selectedSteps.length}): ${step.stepName} (${targetEmpNo})...`,
+            );
+
+            const res = await doaction({
+                ...formKeys,
+                ACTION: 'approve',
+                EMPNO: targetEmpNo,
+                REMARK: remark,
+            });
+
+            if (!res || res.status === false) {
+                const detail = res?.message || 'Unknown error';
+                throw new Error(
+                    `Step "${step.stepName}" (${targetEmpNo}) ไม่สำเร็จ: ${detail}`,
+                );
+            }
+            approvedCount++;
+        }
+
+        setApproveControlsBusy(
+            true,
+            `อนุมัติครบ ${approvedCount} ขั้นตอนแล้ว กำลังเปิดหน้าถัดไป...`,
+        );
+        showMessage(`อนุมัติสำเร็จ ${approvedCount} ขั้นตอน`, 'success');
+
+        const nextEmpNo = await resolveNextPendingApprover(
+            formKeys,
+            nextFallbackStep,
+        );
+        if (nextEmpNo) {
+            window.location.href = buildDebugSwitchUrl(nextEmpNo);
+        } else {
+            window.location.reload();
+        }
+    } catch (err) {
+        const prefix =
+            approvedCount > 0
+                ? `อนุมัติสำเร็จแล้ว ${approvedCount}/${selectedSteps.length} ขั้นตอน แต่หยุดเนื่องจาก: `
+                : '';
+        showMessage(`${prefix}${err?.message || err}`, 'error');
+        setApproveControlsBusy(false, '');
+        if (latestLiveFlow) {
+            renderDebugFlow(latestLiveFlow);
+        } else if (approvedCount > 0) {
+            await loadDebugFlowFromApi();
+        }
+    }
+}
+
+$(document).on('change', '#debug-flow .debug-approve-cb', function () {
+    const seqIdx = Number(this.dataset.seqIndex);
+    syncSequentialCheckboxes(seqIdx, this.checked);
+});
+
+$(document).on('click', '#debug-approve-clear', function () {
+    const $checkboxes = $('#debug-flow .debug-approve-cb');
+    $checkboxes.each(function () {
+        const idx = Number(this.dataset.seqIndex);
+        this.checked = false;
+        this.disabled = idx > 0;
+    });
+    updateApproveSelectionUI();
+});
+
+$(document).on('click', '#debug-approve-selected', function () {
+    handleApproveSelected();
+});
+
+document.addEventListener('debugger:flow-updated', (e) => {
+    if (debugFlowState.isRunning) return;
+    renderDebugFlow(e.detail?.flow || []);
+});
+
+$(function () {
+    if (Array.isArray(window.__debugFlowData) && window.__debugFlowData.length) {
+        renderDebugFlow(window.__debugFlowData);
+    } else if ($('#debug-flow').length && $('#debug-flow').is(':visible')) {
+        loadDebugFlowFromApi();
+    }
+});

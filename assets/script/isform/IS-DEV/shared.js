@@ -22,7 +22,6 @@ export const TARGET_APPROVER_DEPT = '050601';
 export const TARGET_APPROVER_POS = '30';
 export const ACTIVE_APPROVER_CEXTDATA = '03';
 export const TARGET_STEP_CEXTDATA = '01';
-export const SYSTEM_STEP_NO = '10';
 export const PROJECT_JOBTYPES = ['1', '2'];
 
 export function isProjectJobType(jobType) {
@@ -33,6 +32,30 @@ export function isProjectJobType(jobType) {
 export function isNonProjectJobType(jobType) {
     const jt = String(jobType ?? '').trim();
     return jt !== '' && !PROJECT_JOBTYPES.includes(jt);
+}
+
+export function findSystemStep(flowList, currentStep) {
+    if (!Array.isArray(flowList) || !currentStep) return null;
+    const currentStepNo = String(currentStep.CSTEPNO ?? '').trim();
+    const nextStepNo = String(currentStep.CSTEPNEXTNO ?? '').trim();
+
+    if (nextStepNo && nextStepNo !== '00' && nextStepNo !== currentStepNo) {
+        const nextStep = flowList.find(
+            (s) => String(s.CSTEPNO ?? '').trim() === nextStepNo,
+        );
+        if (nextStep) return nextStep;
+    }
+
+    return (
+        flowList.find((s) => {
+            const stepNo = String(s.CSTEPNO ?? '').trim();
+            if (!stepNo || stepNo === currentStepNo) return false;
+            return (
+                String(s.VAPVNO ?? '').trim().toUpperCase() === 'SYSTEM' ||
+                String(s.steps?.VNAME ?? '').trim().toUpperCase() === 'SYSTEM'
+            );
+        }) || null
+    );
 }
 
 export async function resolveRepresent(empNo) {
