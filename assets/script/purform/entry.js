@@ -27,4 +27,7 @@ module.exports = {
 
     // PUR-PRA
     purPra: './assets/script/purform/PUR-PRA/index.js',
+
+    // PUR-CUS
+    purCustoms: './assets/script/purform/PUR-CUS/index.js',
 };
