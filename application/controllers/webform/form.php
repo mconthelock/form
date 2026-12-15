@@ -1,5 +1,5 @@
 <?php
-class form extends MY_Controller {
+class Form extends MY_Controller {
     public function __construct(){
         parent::__construct();
         $this->load->library('FormDept');

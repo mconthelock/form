@@ -10,7 +10,6 @@ import { getReportAuthen, getFormDept } from '../service';
 select2();
 
 let table = null;
-
 function escapeHtml(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -114,18 +113,6 @@ async function createReportTable() {
     opt.order = [];
     opt.columns = [
         {
-            data: 'deptName',
-            title: 'Department',
-            className: 'text-nowrap align-middle',
-            render: function (data, type, row) {
-                if (type === 'display') {
-                    const tagColor = getTagColor(row.deptId || data || '');
-                    return `<span class="badge badge-outline font-mono font-bold uppercase text-md ${tagColor}">${escapeHtml(data)}</span>`;
-                }
-                return data || '';
-            },
-        },
-        {
             data: 'name',
             title: 'Report Name',
             className: 'text-left min-w-[280px]',
@@ -135,6 +122,18 @@ async function createReportTable() {
                         <i class="fi fi-rs-paper-plane-top text-primary/70 shrink-0"></i>
                         <span>${escapeHtml(data)}</span>
                     </div>`;
+                }
+                return data || '';
+            },
+        },
+        {
+            data: 'deptName',
+            title: 'Department',
+            className: 'text-nowrap align-middle',
+            render: function (data, type, row) {
+                if (type === 'display') {
+                    const tagColor = getTagColor(row.deptId || data || '');
+                    return `<span class="badge badge-outline font-mono font-bold uppercase text-md ${tagColor}">${escapeHtml(data)}</span>`;
                 }
                 return data || '';
             },

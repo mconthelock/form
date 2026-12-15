@@ -139,11 +139,11 @@ async function createTableOption(data) {
                 return `${data || ''} ${desc}`;
             },
         },
-        {
-            data: 'VURL',
-            title: 'Link',
-            className: 'font-mono text-xs wf-mute break-all',
-        },
+        // {
+        //     data: 'VURL',
+        //     title: 'Link',
+        //     className: 'font-mono text-xs wf-mute break-all',
+        // },
         {
             data: 'CSTATUS',
             title: 'Status',

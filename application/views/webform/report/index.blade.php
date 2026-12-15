@@ -14,7 +14,7 @@
                         REPORT CENTER
                     </span>
                 </div>
-                <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-primary line-clamp-1" id="page-title">
+                <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-primary line-clamp-1 uppercase" id="page-title">
                     Electronic Form Report
                 </h1>
                 <p class="text-sm wf-mute leading-relaxed" id="page-description">
