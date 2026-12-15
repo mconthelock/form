@@ -145,8 +145,11 @@ async function createReportTable() {
             searchable: false,
             className: 'text-center text-nowrap! align-middle',
             render: function (_data, _type, row) {
-                return `<a href="${escapeHtml(row.url)}"
-                    class="btn btn-xs btn-outline btn-primary inline-flex items-center gap-1 open-report">
+                console.log(row);
+
+                return `<a href="#"
+                    class="btn btn-xs btn-outline btn-primary inline-flex items-center gap-1 report-form-detail"
+                    data-url="${escapeHtml(row.url)}">
                     <i class="fi fi-rr-play text-xs"></i>
                     <span>Open</span>
                 </a>`;
@@ -196,15 +199,6 @@ async function createReportTable() {
     table = await createTable(opt);
 }
 
-$(document).on('click', '#table tbody tr', function (e) {
-    if ($(e.target).closest('button, a').length) return;
-    const link = $(this).find('a.open-report');
-    const href = link.attr('href');
-    if (href) {
-        window.location.href = href;
-    }
-});
-
 $(document).on('input', '#search-form', function () {
     if (!table) return;
     table.search($(this).val() || '').draw();
@@ -243,5 +237,25 @@ $(document).on('keydown', function (e) {
         const input = $('#search-form');
         input.focus();
         input.select();
+    }
+});
+
+$(document).on('click', '#table a.report-form-detail', async function (e) {
+    e.preventDefault();
+    const url = $(this).attr('data-url');
+    console.log(url);
+
+    //เด้งออกจาก iframe ของพอร์ทัลไปยัง top window โดยตรง แทนการพึ่ง listener ฝั่งพอร์ทัลภายนอก
+    //window.top.location.href = url;
+    const title = $(this).attr('data-title') || 'nav-form-waitapprove';
+    const code = $(this).attr('data-code') || '';
+    const name = $(this).attr('data-name') || '';
+    if (!url) return;
+
+    try {
+        const targetUrlObj = new URL(url, window.location.origin);
+        window.location.href = `${process.env.APP_ENV}/webform/report/detail?data=${encodeURIComponent(targetUrlObj.href)}&title=${encodeURIComponent(title)}&code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}`;
+    } catch {
+        window.location.href = url;
     }
 });

@@ -221,7 +221,7 @@ const MOCK_REPORT_ALL = {
 };
 
 test.describe('IS-DEV & IS-FORM1 Overview Report', () => {
-    test('renders KPI, DataTable, Department & ROI Summary tab, and Detail modal for ALL scope (050601)', async ({ page }) => {
+    test('shows Summary, Benefit, and Time Schedule on first tab and Request Details on second tab for ALL scope (050601)', async ({ page }) => {
         await page.route('**/form/is/is-dev/report', async (route) => {
             await route.fulfill({
                 status: 200,
@@ -241,15 +241,30 @@ test.describe('IS-DEV & IS-FORM1 Overview Report', () => {
         await expect(page.locator('#kpi-overdue')).toHaveText('1');
         await expect(page.locator('#kpi-spec-unconfirmed')).toHaveText('1');
 
-        // Table shows both IS-FORM1 and IS-DEV rows + Form 2 spec status
-        await expect(page.locator('#isdev-report-table')).toContainText('IS-FORM12026-000001');
-        await expect(page.locator('#isdev-report-table')).toContainText('Draft / Checklist (2/5)');
-        await expect(page.locator('#isdev-report-table')).toContainText('SPEC OVERDUE');
-        await expect(page.locator('#isdev-report-table')).toContainText('IS-DEV2026-000002');
-        await expect(page.locator('#isdev-report-table')).toContainText('Spec Confirmed');
+        // First tab (Summary, Benefit & Schedule) is active by default; Request Details tab is hidden
+        await expect(page.locator('#tab-btn-summary')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#tab-panel-summary')).toBeVisible();
+        await expect(page.locator('#tab-panel-list')).toBeHidden();
 
-        // Open Detail modal and verify Form 2 missing checklist + ROI values
-        await page.locator('.btn-view-detail').first().click();
+        // Summary section
+        await expect(page.locator('#summary-dept-tbody')).toContainText('Industrial Engineering Dept');
+        await expect(page.locator('#summary-dept-tfoot')).toContainText('130.00');
+
+        // Benefit section
+        await expect(page.locator('#benefit-labor-hours')).toHaveText('100.00 Hrs');
+        await expect(page.locator('#benefit-total-saving')).toHaveText('130.00 KBath');
+        await expect(page.locator('#benefit-total-investment')).toHaveText('20.00 KBath');
+        await expect(page.locator('#benefit-net-total')).toHaveText('110.00 KBath');
+        await expect(page.locator('#benefit-dept-bars')).toContainText('Industrial Engineering Dept');
+
+        // Time Schedule section
+        await expect(page.locator('#schedule-hours-summary')).toHaveText('56.0 / 39.0 Hrs');
+        await expect(page.locator('#schedule-overdue-count')).toHaveText('1');
+        await expect(page.locator('#schedule-timeline-tbody')).toContainText('IS-FORM12026-000001');
+        await expect(page.locator('#schedule-timeline-tbody')).toContainText('IS-DEV2026-000002');
+
+        // Open Detail modal from Time Schedule row
+        await page.locator('.btn-schedule-detail').first().click();
         await expect(page.locator('#isdev-detail-modal')).toBeVisible();
         await expect(page.locator('#modal-spec-missing')).toContainText('Business Logic, Data Source, Acceptance Criteria');
         await expect(page.locator('#modal-roi-hours')).toHaveText('80.00 Hrs');
@@ -258,11 +273,23 @@ test.describe('IS-DEV & IS-FORM1 Overview Report', () => {
         await expect(page.locator('#modal-roi-net')).toHaveText('80.00 KBath');
         await page.locator('#isdev-detail-modal button:has-text("Close")').click();
 
-        // Switch to Department & ROI Summary tab
-        await page.locator('#tab-btn-summary').click();
-        await expect(page.locator('#tab-panel-summary')).toBeVisible();
-        await expect(page.locator('#summary-dept-tbody')).toContainText('Industrial Engineering Dept');
-        await expect(page.locator('#summary-dept-tfoot')).toContainText('130.00');
+        // Switch to Request Details tab
+        await page.locator('#tab-btn-list').click();
+        await expect(page.locator('#tab-btn-list')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#tab-panel-list')).toBeVisible();
+        await expect(page.locator('#tab-panel-summary')).toBeHidden();
+
+        // Table shows both IS-FORM1 and IS-DEV rows + Form 2 spec status
+        await expect(page.locator('#isdev-report-table')).toContainText('IS-FORM12026-000001');
+        await expect(page.locator('#isdev-report-table')).toContainText('Draft / Checklist (2/5)');
+        await expect(page.locator('#isdev-report-table')).toContainText('SPEC OVERDUE');
+        await expect(page.locator('#isdev-report-table')).toContainText('IS-DEV2026-000002');
+        await expect(page.locator('#isdev-report-table')).toContainText('Spec Confirmed');
+
+        // Open Detail modal from Request Details table
+        await page.locator('.btn-view-detail').first().click();
+        await expect(page.locator('#isdev-detail-modal')).toBeVisible();
+        await page.locator('#isdev-detail-modal button:has-text("Close")').click();
     });
 
     test('hides Division and Department filters for DEPARTMENT scope', async ({ page }) => {

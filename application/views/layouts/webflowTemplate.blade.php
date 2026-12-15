@@ -26,10 +26,12 @@
 <body class="flex flex-col min-h-screen">
     <input type="checkbox" id="loading-box" class="modal-toggle" checked />
     <div class="flex w-full gap-3 px-4 mt-20 mb-20 md:px-8 lg:my-5">
-        <div class="flex-1">@yield('contents')</div>
-        <div class="flex-none {{ isset($DEBUGGER) && $DEBUGGER === true ? '' : 'hidden' }}">
-            @include('layouts/form-debugger')
-        </div>
+        <div class="flex-1 min-w-0">@yield('contents')</div>
+        @if (isset($DEBUGGER) && $DEBUGGER === true)
+            <div class="flex-none">
+                @include('layouts/form-debugger')
+            </div>
+        @endif
     </div>
     @yield('scripts')
     <script src="{{ $_ENV['APP_JS'] }}/debugger.js?ver={{ $GLOBALS['version'] }}"></script>

@@ -739,7 +739,7 @@ async function fillNextApproverInfo(row, flow, id) {
 $(document).on('click', '#table a.link-self', async function (e) {
     e.preventDefault();
     const url = $(this).attr('data-url');
-    // เด้งออกจาก iframe ของพอร์ทัลไปยัง top window โดยตรง แทนการพึ่ง listener ฝั่งพอร์ทัลภายนอก
+    //เด้งออกจาก iframe ของพอร์ทัลไปยัง top window โดยตรง แทนการพึ่ง listener ฝั่งพอร์ทัลภายนอก
     //window.top.location.href = url;
     const title = $(this).attr('data-title') || 'nav-form-waitapprove';
     const code = $(this).attr('data-code') || '';

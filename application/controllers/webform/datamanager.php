@@ -1,5 +1,5 @@
 <?php
-class datamanager extends MY_Controller {
+class Datamanager extends MY_Controller {
     public function __construct(){
         parent::__construct();
     }

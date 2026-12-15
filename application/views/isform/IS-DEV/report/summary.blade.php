@@ -1,9 +1,12 @@
-<div class="p-5 flex flex-col gap-6">
+<div class="flex flex-col gap-5" id="report-summary-section">
     {{-- Status Breakdown --}}
     <div>
-        <h3 class="text-base font-bold text-primary uppercase tracking-wide mb-3">
-            Breakdown by IS-DEV Status
-        </h3>
+        <div class="flex items-center gap-2 mb-3">
+            <i class="fi fi-rr-apps text-primary text-base"></i>
+            <h3 class="text-base font-bold text-primary uppercase tracking-wide">
+                Summary — Breakdown by IS-DEV Status
+            </h3>
+        </div>
         <div class="flex flex-wrap gap-2" id="summary-status-badges">
             <span class="text-sm text-base-content/60">No data</span>
         </div>
@@ -12,7 +15,7 @@
     {{-- Department & ROI Summary Table --}}
     <div>
         <h3 class="text-base font-bold text-primary uppercase tracking-wide mb-3">
-            Department &amp; ROI Summary
+            Department Summary
         </h3>
         <div class="overflow-x-auto border border-base-300">
             <table class="table table-sm w-full text-sm" id="summary-dept-table">

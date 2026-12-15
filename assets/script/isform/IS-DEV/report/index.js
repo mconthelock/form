@@ -14,9 +14,15 @@ import {
     applyScopeFilterVisibility,
     renderKpiCards,
     renderReportTable,
+    adjustReportTableColumns,
     renderSummaryTab,
     openDetailModal,
 } from './render.js';
+import {
+    summarizeRowsForOverview,
+    renderBenefitSection,
+    renderTimeScheduleSection,
+} from './overview.js';
 import { exportReportToExcel } from './export.js';
 
 select2();
@@ -26,6 +32,8 @@ const state = {
     scope: null,
     allRows: [],
     filteredRows: [],
+    byStatus: [],
+    byDepartment: [],
     activeKpiBucket: 'all',
     filterOptionsInitialized: false,
     allDepartments: [],
@@ -180,6 +188,10 @@ async function loadReport() {
         const data = await fetchIsDevReport(buildFilterPayload());
         state.scope = data.scope;
         state.allRows = Array.isArray(data.rows) ? data.rows : [];
+        state.byStatus = Array.isArray(data.byStatus) ? data.byStatus : [];
+        state.byDepartment = Array.isArray(data.byDepartment)
+            ? data.byDepartment
+            : [];
 
         renderScopeHeader(data.scope);
         applyScopeFilterVisibility(data.scope);
@@ -191,11 +203,7 @@ async function loadReport() {
         );
 
         renderKpiCards(data.kpi, state.activeKpiBucket);
-        await renderReportTable(state.filteredRows, {
-            empNo: state.empNo,
-            onOpenDetail: (row) => openDetailModal(row, state.empNo),
-        });
-        renderSummaryTab(data.byStatus || [], data.byDepartment || []);
+        await renderActiveViews();
 
         $('#btn-export-excel').prop('disabled', state.filteredRows.length === 0);
     } catch (err) {
@@ -203,6 +211,40 @@ async function loadReport() {
         await showMessage(err?.message || 'ไม่สามารถโหลดข้อมูลรายงานได้', 'error');
     } finally {
         await showLoader({ show: false });
+    }
+}
+
+async function renderActiveViews() {
+    const overviewData =
+        state.activeKpiBucket === 'all'
+            ? { byStatus: state.byStatus, byDepartment: state.byDepartment }
+            : summarizeRowsForOverview(state.filteredRows, state.byStatus);
+
+    renderSummaryTab(overviewData.byStatus, overviewData.byDepartment);
+    renderBenefitSection(state.filteredRows, overviewData.byDepartment);
+    renderTimeScheduleSection(state.filteredRows, {
+        empNo: state.empNo,
+        onOpenDetail: (row) => openDetailModal(row, state.empNo),
+    });
+    await renderReportTable(state.filteredRows, {
+        empNo: state.empNo,
+        onOpenDetail: (row) => openDetailModal(row, state.empNo),
+    });
+}
+
+function activateTab(tab) {
+    const $tabs = $('#report-tabs [role="tab"]');
+    $tabs.each(function () {
+        const isTarget = String($(this).data('tab')) === tab;
+        $(this)
+            .toggleClass('tab-active', isTarget)
+            .attr('aria-selected', isTarget ? 'true' : 'false');
+    });
+    $('#tab-panel-summary').toggleClass('hidden', tab !== 'summary');
+    $('#tab-panel-list').toggleClass('hidden', tab !== 'list');
+
+    if (tab === 'list') {
+        adjustReportTableColumns();
     }
 }
 
@@ -273,21 +315,28 @@ function bindEvents() {
             'ring-2 ring-primary bg-primary/5',
         );
 
-        await renderReportTable(state.filteredRows, {
-            empNo: state.empNo,
-            onOpenDetail: (row) => openDetailModal(row, state.empNo),
-        });
+        await renderActiveViews();
         $('#btn-export-excel').prop('disabled', state.filteredRows.length === 0);
     });
 
-    // Tabs switching
-    $('#report-tabs [role="tab"]').on('click', function () {
-        const tab = String($(this).data('tab'));
-        $('#report-tabs [role="tab"]').removeClass('tab-active');
-        $(this).addClass('tab-active');
-        $('#tab-panel-list').toggleClass('hidden', tab !== 'list');
-        $('#tab-panel-summary').toggleClass('hidden', tab !== 'summary');
-    });
+    // Tabs switching (click + keyboard ArrowLeft / ArrowRight)
+    $('#report-tabs [role="tab"]')
+        .on('click', function () {
+            activateTab(String($(this).data('tab')));
+        })
+        .on('keydown', function (e) {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const $tabs = $('#report-tabs [role="tab"]');
+            const idx = $tabs.index(this);
+            const nextIdx =
+                e.key === 'ArrowRight'
+                    ? (idx + 1) % $tabs.length
+                    : (idx - 1 + $tabs.length) % $tabs.length;
+            const $next = $tabs.eq(nextIdx);
+            $next.trigger('focus');
+            activateTab(String($next.data('tab')));
+        });
 
     // Export Excel
     $('#btn-export-excel').on('click', async () => {

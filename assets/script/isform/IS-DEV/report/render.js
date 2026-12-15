@@ -303,6 +303,12 @@ export async function renderReportTable(rows, { empNo, onOpenDetail } = {}) {
     return reportTable;
 }
 
+export function adjustReportTableColumns() {
+    if (reportTable && typeof reportTable.columns?.adjust === 'function') {
+        reportTable.columns.adjust();
+    }
+}
+
 export function renderSummaryTab(byStatus = [], byDepartment = []) {
     $('#tab-count-summary').text(byDepartment.length);
 

@@ -23,7 +23,7 @@ class Report extends MY_Controller {
         $code  = isset($_GET['code']) ? mb_substr(trim($_GET['code']), 0, 50) : '';
         $name  = isset($_GET['name']) ? mb_substr(trim($_GET['name']), 0, 200) : '';
 
-        $this->views('webform/form/detail', array(
+        $this->views('webform/report/detail', array(
             'target' => $target,
             'title'  => $title,
             'code'   => $code,

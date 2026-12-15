@@ -22,9 +22,5 @@
             <i class="fi fi-rr-file-excel text-base"></i>
             <span>Export Excel</span>
         </button>
-        <a class="btn btn-sm btn-outline btn-primary gap-1.5" href="{{ base_url('webform/report') }}">
-            <i class="fi fi-br-arrow-small-left text-base"></i>
-            <span>Report Center</span>
-        </a>
     </div>
 </header>
