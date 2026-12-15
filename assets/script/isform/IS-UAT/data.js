@@ -1,4 +1,13 @@
+import { fetchUtils } from '@amec/webasset/api/fetch-utils';
 import { displayEmpInfo } from '@amec/webasset/indexDB';
+
+const API_BASE = process.env.APP_API || '';
+
+export const DEFAULT_UAT_MST = {
+    VANAME: 'IS-UAT',
+    VNAME: 'User Acceptance Testing (UAT)',
+    VDESC: 'แบบฟอร์มทดสอบและยืนยันการตรวจรับระบบโดยผู้ใช้งาน (UAT Checksheet)',
+};
 
 export function formatOrg(user) {
     if (!user) return '';
@@ -31,75 +40,33 @@ export async function setParticipants() {
 }
 
 export async function getFormIsUat(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-uat/search`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return await fetchUtils({
+        url: `${API_BASE}/form/is/is-uat/search`,
+        method: 'POST',
+        data,
     });
 }
 
 export async function createFormIsUat(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-uat/create`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            processData: false,
-            contentType: false,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return await fetchUtils({
+        url: `${API_BASE}/form/is/is-uat/create`,
+        method: 'POST',
+        data,
     });
 }
 
 export async function updateFormIsUat(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-uat/update`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            processData: false,
-            contentType: false,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return await fetchUtils({
+        url: `${API_BASE}/form/is/is-uat/update`,
+        method: 'POST',
+        data,
     });
 }
 
 export async function saveTestResultIsUat(data) {
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: `${process.env.APP_API}/form/is/is-uat/test-result`,
-            type: 'POST',
-            dataType: 'json',
-            data: data,
-            processData: false,
-            contentType: false,
-            success: function (response) {
-                resolve(response);
-            },
-            error: function (error) {
-                reject(error);
-            },
-        });
+    return await fetchUtils({
+        url: `${API_BASE}/form/is/is-uat/test-result`,
+        method: 'POST',
+        data,
     });
 }

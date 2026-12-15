@@ -62,6 +62,12 @@ module.exports = {
     form3Edit: './assets/script/isform/FORM-3/index.js',
     form3View: './assets/script/isform/FORM-3/view.js',
 
+    //IS-SPEC: Specification Approval
+    specFormView: './assets/script/isform/IS-SPEC/view.js',
+
+    //IS-RLS: Release Report
+    rlsFormView: './assets/script/isform/IS-RLS/view.js',
+
     //IS-UAT: User Acceptance Testing
     uatForm: './assets/script/isform/IS-UAT/index.js',
     uatFormView: './assets/script/isform/IS-UAT/view.js',

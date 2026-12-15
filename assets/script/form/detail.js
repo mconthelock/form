@@ -115,6 +115,7 @@ $(document).ready(async function () {
     let loadStabilizeTimer;
     let maxWaitTimer;
     let resizeRaf = null;
+    let resizeRetryTimer = null;
     let resizeObserver = null;
     let lastAppliedHeight = 0;
     let ignoreResizeUntil = 0;
@@ -177,6 +178,15 @@ $(document).ready(async function () {
             body.style.setProperty('height', 'auto', 'important');
             body.style.setProperty('min-height', '0', 'important');
 
+            const scrollY =
+                doc.defaultView?.scrollY ||
+                html.scrollTop ||
+                body.scrollTop ||
+                0;
+            const bodyPaddingBottom =
+                parseFloat(doc.defaultView?.getComputedStyle(body)?.paddingBottom) ||
+                0;
+
             let maxBottom = 0;
             for (const child of Array.from(body.children)) {
                 if (
@@ -198,14 +208,14 @@ $(document).ready(async function () {
                 const rect = child.getBoundingClientRect();
                 if (rect.height <= 0) continue;
                 const marginBottom = parseFloat(style.marginBottom) || 0;
-                const bottom = rect.bottom + marginBottom;
+                const bottom = rect.bottom + scrollY + marginBottom;
                 if (bottom > maxBottom) {
                     maxBottom = bottom;
                 }
             }
 
             if (maxBottom > 0) {
-                applyIframeHeight(maxBottom + 16);
+                applyIframeHeight(maxBottom + bodyPaddingBottom + 16);
             }
         } catch (error) {
             console.warn(
@@ -216,7 +226,20 @@ $(document).ready(async function () {
     };
 
     const scheduleResize = () => {
-        if (performance.now() < ignoreResizeUntil) return;
+        const remaining = ignoreResizeUntil - performance.now();
+        if (remaining > 0) {
+            if (!resizeRetryTimer) {
+                resizeRetryTimer = setTimeout(() => {
+                    resizeRetryTimer = null;
+                    scheduleResize();
+                }, Math.ceil(remaining));
+            }
+            return;
+        }
+        if (resizeRetryTimer) {
+            clearTimeout(resizeRetryTimer);
+            resizeRetryTimer = null;
+        }
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
         resizeRaf = requestAnimationFrame(resizeIframeToContent);
     };
@@ -261,6 +284,10 @@ $(document).ready(async function () {
     iframe.addEventListener('load', function () {
         console.log('iframe load event fired', iframe.src);
 
+        if (resizeRetryTimer) {
+            clearTimeout(resizeRetryTimer);
+            resizeRetryTimer = null;
+        }
         if (resizeObserver) {
             resizeObserver.disconnect();
             resizeObserver = null;

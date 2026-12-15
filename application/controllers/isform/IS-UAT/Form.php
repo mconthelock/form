@@ -13,6 +13,7 @@ class Form extends MY_Controller{
         parent::__construct();
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-UAT';
+        $this->debug = true;
     }
 
     private function getFormIsUat($condition = []){
@@ -75,6 +76,7 @@ class Form extends MY_Controller{
         if(empty($data)) throw new Exception("Error Processing Request", 1);
 
         $data['mode'] = 1;
+        $data['DEBUGGER'] = $this->debug ?? false;
         if(isset($data["NRUNNO"]) && $data["NRUNNO"] != 0) {
             $form = $this->getFormIsUat($data);
             $forceEditMode = empty($form) && isset($_GET['mode']) && (string)$_GET['mode'] === '2';
@@ -95,6 +97,7 @@ class Form extends MY_Controller{
         if(empty($data)) throw new Exception("Error Processing Request", 1);
 
         $data['mode'] = 2;
+        $data['DEBUGGER'] = $this->debug ?? false;
         $this->views("isform/IS-UAT/show", $data);
     }
 }
