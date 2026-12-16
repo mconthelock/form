@@ -6,7 +6,7 @@ import {
     setImage,
     setInfo,
     getApp,
-    getAppDataById,
+    getGroup,
     deleteGroup,
     deleteMenu,
 } from '@amec/webasset/indexDB';
@@ -28,50 +28,56 @@ import { splashScreen } from './login-utils';
 import { showLoader } from '@amec/webasset/preloader';
 
 var camera;
+function resolveAppRedirectUrl(app, groupHome = '') {
+    const appId = app?.APP_ID ?? $('#appid').val();
+    const isCurrentApp = String(appId) === String(process.env.APP_ID || '1');
+    if (isCurrentApp) {
+        return `${process.env.APP_ENV}/${groupHome || 'home'}/`;
+    }
+    if (!app?.APP_LOCATION) {
+        return `${process.env.APP_ENV}/home/`;
+    }
+    if (String(app.APP_TYPE) === '1') {
+        return `${process.env.APP_HOST}/${app.APP_LOCATION}/authen/move/`;
+    }
+    return `${process.env.APP_HOST}/${app.APP_LOCATION}/${groupHome || ''}`;
+}
+
 $(document).ready(async function () {
-    const currentAppId = $('#appid').val();
-    const isCurrentApp =
-        String(currentAppId) === String(process.env.APP_ID || '1');
-    if (isCurrentApp && process.env.APP_NAME) {
-        const existingCookie = await getCookie(process.env.APP_NAME);
+    const id = $('#appid').val();
+    const isCurrentApp = String(id) === String(process.env.APP_ID || '1');
+    const appdata = await getAppsDB(id).catch((err) => {
+        console.warn('Failed to load app metadata:', err);
+        return null;
+    });
+    const cookieName =
+        appdata?.APP_LOCATION || (isCurrentApp ? process.env.APP_NAME : '');
+    if (cookieName) {
+        const existingCookie = getCookie(cookieName);
         if (existingCookie) {
             try {
-                const decrypted = await decryptText(
-                    existingCookie,
-                    process.env.APP_NAME,
-                );
-                const user = await getAppDataById(decrypted);
-                if (user && user.group != null) {
-                    const group = user.group.data?.GROUP_HOME || 'home';
-                    window.location.replace(`${process.env.APP_ENV}/${group}`);
+                const decrypted = decryptText(existingCookie, cookieName);
+                const [decryptedAppId, empno] = (decrypted || '').split('-');
+                if (String(decryptedAppId) === String(id) && empno) {
+                    const groupRecord = await getGroup(decrypted).catch(
+                        () => null,
+                    );
+                    const groupHome = groupRecord?.data?.GROUP_HOME || '';
+                    window.location.replace(
+                        resolveAppRedirectUrl(appdata, groupHome),
+                    );
                     return;
                 }
             } catch (err) {
                 console.warn('Invalid login cookie, clearing...', err);
             }
-            await deleteCookie(process.env.APP_NAME);
+            deleteCookie(cookieName);
         }
     }
+    $('#login-title').text(appdata?.APP_NAME || 'AMEC Webflow');
     await splashScreen();
     await createCarousel('login');
     await initBarcodeScanner();
-    const id = $('#appid').val();
-    const appdata = await getAppsDB(id);
-    const cookieName = appdata?.APP_NAME || process.env.APP_NAME;
-    $('#login-title').text(cookieName || 'AMEC Webflow');
-    const cookie = cookieName ? await getCookie(cookieName) : null;
-    if (cookie) {
-        const decrypted = await decryptText(cookie, cookieName);
-        const user = await getAppDataById(decrypted);
-        if (!user || user.group == null) {
-            await deleteCookie(process.env.APP_NAME);
-            window.location.href = `${process.env.APP_ENV}`;
-        } else {
-            const group = user.group.data.GROUP_HOME || 'home';
-            window.location.replace(`${process.env.APP_ENV}/${group}`);
-            return;
-        }
-    }
     const leaveNode = await getLeaveNode();
     const { ip } = await clientIp();
     const isLeaveNode = leaveNode.some((node) => node.ip === ip);
@@ -248,18 +254,7 @@ async function successLogin(user) {
         deleteGroup(indexedDBID),
         deleteMenu(indexedDBID),
     ]).catch(() => {});
-    if (user.apps.APP_ID == 1) {
-        const appgroup = user.appgroup.GROUP_HOME || 'home';
-        return `${process.env.APP_ENV}/${appgroup}/`;
-    }
-
-    if (user.apps.APP_TYPE == '1') {
-        return `${process.env.APP_HOST}/${user.apps.APP_LOCATION}/authen/move/`;
-    }
-
-    return `${process.env.APP_HOST}/${user.apps.APP_LOCATION}/${
-        user.appgroup.GROUP_HOME == null ? '' : user.appgroup.GROUP_HOME
-    }`;
+    return resolveAppRedirectUrl(user.apps, user.appgroup?.GROUP_HOME);
 }
 
 //สร้าง  Session ในระบบ
@@ -370,9 +365,9 @@ async function getAppsDB(id) {
     const appData = (await getApp(id)) || (await getApp(Number(id)));
     if (appData) return appData.data || appData;
     const apps = await getAppsList();
-    apps.forEach(async (app) => {
+    for (const app of apps) {
         await setApplication(app);
-    });
+    }
     return apps.find((app) => app.APP_ID == id);
 }
 

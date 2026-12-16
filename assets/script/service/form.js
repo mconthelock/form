@@ -399,8 +399,62 @@ export async function formFlowApproval(data) {
         }
     };
 
+    const normalizeApprovalTime = (time) => {
+        const raw = String(time ?? '').trim();
+        if (!raw) return '';
+        if (/^\d{2}:\d{2}:\d{2}/.test(raw)) return raw.slice(0, 8);
+        if (/^\d{2}:\d{2}$/.test(raw)) return `${raw}:00`;
+        return raw;
+    };
+
+    const getApprovalDateTime = (step) => {
+        if (!step?.DAPVDATE) return null;
+        const baseDate = dayjs(step.DAPVDATE);
+        if (!baseDate.isValid()) return null;
+
+        const dateStr = baseDate.format('YYYY-MM-DD');
+        const timeStr = normalizeApprovalTime(step.CAPVTIME);
+        const isoTime = /^\d{2}:\d{2}:\d{2}$/.test(timeStr)
+            ? timeStr
+            : '00:00:00';
+        const dateTime = dayjs(`${dateStr}T${isoTime}`);
+
+        return {
+            dateStr,
+            timeStr,
+            display: timeStr ? `${dateStr} ${timeStr}` : dateStr,
+            dateTime: dateTime.isValid() ? dateTime : baseDate,
+        };
+    };
+
+    const getLatestDatedStep = (flowList, predicate) => {
+        let latest = null;
+        let latestTs = -Infinity;
+        for (const item of flowList) {
+            if (predicate && !predicate(item)) continue;
+            const info = getApprovalDateTime(item);
+            if (!info) continue;
+            const ts = info.dateTime.valueOf();
+            if (ts >= latestTs) {
+                latestTs = ts;
+                latest = { step: item, info };
+            }
+        }
+        return latest;
+    };
+
+    const formatDaysAgo = (info) => {
+        const days = Math.max(
+            0,
+            dayjs()
+                .startOf('day')
+                .diff(dayjs(info.dateStr).startOf('day'), 'day'),
+        );
+        return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+    };
+
     const approvingStep = async (data) => {
-        const currentStepNo = data.find((c) => c.CSTEPST == '3');
+        const currentStepNo = data.find((c) => String(c.CSTEPST) === '3');
         if (!currentStepNo) return '';
 
         const curName = await safeEmpInfo(currentStepNo.VAPVNO);
@@ -408,18 +462,23 @@ export async function formFlowApproval(data) {
             ? `${curName.SNAME} / ${curName.STNAME} (${curName.SEMPNO})`
             : currentStepNo.VAPVNO || '-';
 
-        const lastStepNo = data.find(
-            (n) => n.CSTEPNEXTNO == currentStepNo.CSTEPNO,
-        );
+        const lastApproved =
+            getLatestDatedStep(data, (n) => parseInt(n.CSTEPST, 10) === 5) ||
+            getLatestDatedStep(
+                data,
+                (n) =>
+                    n !== currentStepNo &&
+                    parseInt(n.CSTEPST, 10) > 3 &&
+                    parseInt(n.CSTEPST, 10) <= 5,
+            );
 
-        const lastApprovedHtml =
-            lastStepNo && lastStepNo.DAPVDATE
-                ? `<div class="text-xs flex flex-row items-center gap-0.5 text-green-700">
+        const lastApprovedHtml = lastApproved
+            ? `<div class="text-xs flex flex-row items-center gap-0.5 text-green-700">
                     <i class="fi fi-rs-check-circle text-xl me-2"></i>
                     <span class="font-bold">Last Approved:</span>
-                    <span>${dayjs(lastStepNo.DAPVDATE).format('YYYY-MM-DD')} ${lastStepNo.CAPVTIME || ''} <span class="bg-red-500 px-2 py-1 rounded-full text-white">(${dayjs().diff(dayjs(lastStepNo.DAPVDATE), 'day')} day ago)</span></span>
+                    <span>${lastApproved.info.display} <span class="bg-red-500 px-2 py-1 rounded-full text-white">(${formatDaysAgo(lastApproved.info)})</span></span>
                 </div>`
-                : '';
+            : '';
 
         return `<div class="px-4 py-2 bg-amber-200 border border-amber-300 text-amber-700 flex flex-col gap-3">
             <div class="text-xs flex flex-row items-center gap-0.5">
@@ -433,28 +492,42 @@ export async function formFlowApproval(data) {
     };
 
     const approvedStep = (data) => {
+        const latest =
+            getLatestDatedStep(data, (n) => parseInt(n.CSTEPST, 10) === 5) ||
+            getLatestDatedStep(data);
+        const detail = latest
+            ? `${latest.info.display} (${formatDaysAgo(latest.info)})`
+            : '-';
+
         return `<div class="px-4 py-2 bg-green-200 border border-green-300 text-green-700 flex gap-3">
             <div class="text-xs flex flex-row items-center gap-0.5 text-green-700">
                 <i class="fi fi-rs-check-circle text-xl me-2"></i>
                 <span class="font-bold">Approval Completed:</span>
-                <span>2026-01-01 15:00:23 (3 ago)</span>
+                <span>${detail}</span>
             </div>
         </div>`;
     };
 
     const rejectStep = (data) => {
+        const latest =
+            getLatestDatedStep(data, (n) => parseInt(n.CSTEPST, 10) > 5) ||
+            getLatestDatedStep(data);
+        const detail = latest
+            ? `${latest.info.display} (${formatDaysAgo(latest.info)})`
+            : '-';
+
         return `<div class="px-4 py-2 bg-red-200 border border-red-300 text-red-700 flex gap-3">
             <div class="text-xs flex flex-row items-center gap-0.5 text-red-700">
-                <i class="fi fi-rs-check-circle text-xl me-2"></i>
-                <span class="font-bold">Approval Completed:</span>
-                <span>2026-01-01 15:00:23 (3 ago)</span>
+                <i class="fi fi-rr-cross-circle text-xl me-2"></i>
+                <span class="font-bold">Rejected:</span>
+                <span>${detail}</span>
             </div>
         </div>`;
     };
 
     const currentStep = async (data) => {
         let el = '';
-        switch (data.CST) {
+        switch (String(data.CST ?? '')) {
             case '1':
                 el = await approvingStep(data.flow);
                 break;

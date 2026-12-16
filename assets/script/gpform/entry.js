@@ -53,4 +53,8 @@ module.exports = {
 
     //GP-LY01
     gpLY01: './assets/script/gpform/GP-LY01/index.js',
+
+    //GP-UNF
+    gpUNF: './assets/script/gpform/GP-UNF/index.js',
+    gpUNFShow: './assets/script/gpform/GP-UNF/show.js',
 };

@@ -82,7 +82,7 @@ function fulfillJson(route, body, status = 200) {
     });
 }
 
-async function mountFlowPage(page, { flow, stepMaster = [] }) {
+async function mountFlowPage(page, { flow, stepMaster = [], cst = '1' }) {
     let stepMasterCalls = 0;
     const errors = [];
     page.on('pageerror', (err) => errors.push(`PAGEERROR: ${err.message}`));
@@ -133,7 +133,7 @@ async function mountFlowPage(page, { flow, stepMaster = [] }) {
                     CYEAR: '26',
                     CYEAR2: '2026',
                     NRUNNO: 1,
-                    CST: '1',
+                    CST: cst,
                     VREQNO: '10001',
                     VINPUTER: '10001',
                     formmst: {
@@ -265,5 +265,142 @@ test.describe('form-flow.blade.php ROLE/TIER column (STEPMST.VNAME)', () => {
             'Section Manager (STEPMST)',
         );
         expect(getStepMasterCalls()).toBe(1);
+    });
+});
+
+function localYmd(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+test.describe('#form-flow-status last approved date', () => {
+    test('uses latest approved step datetime across parallel steps when approving', async ({
+        page,
+    }) => {
+        const ymd = localYmd(-1);
+        const oldYmd = localYmd(-3);
+
+        await mountFlowPage(page, {
+            cst: '1',
+            flow: [
+                {
+                    CSTEPNO: '--',
+                    CSTEPNEXTNO: '01',
+                    CSTEPST: '5',
+                    VAPVNO: '10001',
+                    DAPVDATE: `${oldYmd}T00:00:00.000Z`,
+                    CAPVTIME: '08:15:00',
+                    STEPMST: { CNO: '--', VNAME: 'Requester' },
+                },
+                {
+                    CSTEPNO: '01',
+                    CSTEPNEXTNO: '02',
+                    CSTEPST: '5',
+                    VAPVNO: '10001',
+                    DAPVDATE: `${oldYmd}T00:00:00.000Z`,
+                    CAPVTIME: '09:30:00',
+                    STEPMST: { CNO: '01', VNAME: 'IS Section Manager' },
+                },
+                {
+                    CSTEPNO: '01',
+                    CSTEPNEXTNO: '02',
+                    CSTEPST: '5',
+                    VAPVNO: '10002',
+                    DAPVDATE: `${ymd}T00:00:00.000Z`,
+                    CAPVTIME: '16:45:10',
+                    STEPMST: { CNO: '01', VNAME: 'IS Section Manager' },
+                },
+                {
+                    CSTEPNO: '02',
+                    CSTEPNEXTNO: '00',
+                    CSTEPST: '3',
+                    VAPVNO: '10003',
+                    DAPVDATE: null,
+                    CAPVTIME: null,
+                    STEPMST: { CNO: '02', VNAME: 'IS Dept. Manager' },
+                },
+            ],
+        });
+
+        const status = page.locator('#form-flow-status');
+        await expect(status).toContainText('Last Approved:');
+        await expect(status).toContainText(`${ymd} 16:45:10`);
+        await expect(status).toContainText('(1 day ago)');
+    });
+
+    test('renders actual completion date when CST is 2 (Approved)', async ({
+        page,
+    }) => {
+        const ymd = localYmd(-2);
+
+        await mountFlowPage(page, {
+            cst: '2',
+            flow: [
+                {
+                    CSTEPNO: '--',
+                    CSTEPNEXTNO: '01',
+                    CSTEPST: '5',
+                    VAPVNO: '10001',
+                    DAPVDATE: '2026-03-01T00:00:00.000Z',
+                    CAPVTIME: '08:00:00',
+                    STEPMST: { CNO: '--', VNAME: 'Requester' },
+                },
+                {
+                    CSTEPNO: '01',
+                    CSTEPNEXTNO: '00',
+                    CSTEPST: '5',
+                    VAPVNO: '10002',
+                    DAPVDATE: `${ymd}T00:00:00.000Z`,
+                    CAPVTIME: '14:20:05',
+                    STEPMST: { CNO: '01', VNAME: 'IS Section Manager' },
+                },
+            ],
+        });
+
+        const status = page.locator('#form-flow-status');
+        await expect(status).toContainText('Approval Completed:');
+        await expect(status).toContainText(`${ymd} 14:20:05`);
+        await expect(status).toContainText('(2 days ago)');
+        await expect(status).not.toContainText('2026-01-01 15:00:23');
+    });
+
+    test('renders actual rejection date when CST is 3 (Rejected)', async ({
+        page,
+    }) => {
+        const ymd = localYmd(0);
+
+        await mountFlowPage(page, {
+            cst: '3',
+            flow: [
+                {
+                    CSTEPNO: '--',
+                    CSTEPNEXTNO: '01',
+                    CSTEPST: '5',
+                    VAPVNO: '10001',
+                    DAPVDATE: '2026-03-01T00:00:00.000Z',
+                    CAPVTIME: '08:00:00',
+                    STEPMST: { CNO: '--', VNAME: 'Requester' },
+                },
+                {
+                    CSTEPNO: '01',
+                    CSTEPNEXTNO: '00',
+                    CSTEPST: '6',
+                    VAPVNO: '10002',
+                    DAPVDATE: `${ymd}T00:00:00.000Z`,
+                    CAPVTIME: '11:05:30',
+                    STEPMST: { CNO: '01', VNAME: 'IS Section Manager' },
+                },
+            ],
+        });
+
+        const status = page.locator('#form-flow-status');
+        await expect(status).toContainText('Rejected:');
+        await expect(status).toContainText(`${ymd} 11:05:30`);
+        await expect(status).toContainText('(0 days ago)');
+        await expect(status).not.toContainText('2026-01-01 15:00:23');
     });
 });

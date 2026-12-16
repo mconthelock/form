@@ -142,7 +142,7 @@ async function reloadTable() {
     currentFormNo = formno;
 
     const data = await getFormAuthen(formno.nno, formno.orgno, formno.cyear);
-    const dataFiltered = data.filter((item) => item.SPOSCODE != '80');
+    const dataFiltered = data.filter((item) => parseInt(item.SPOSCODE) < 98);
     if (!table) {
         await createTableOption(dataFiltered);
     } else {
