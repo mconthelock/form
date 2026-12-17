@@ -13,7 +13,7 @@ class Form extends MY_Controller{
         parent::__construct();
         $this->client = new Client(['verify' => false]);
         $this->formname = 'GP-UNF';
-        $this->debug = true;
+        $this->debug = false;
     }
 
     public function main(){

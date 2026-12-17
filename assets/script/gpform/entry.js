@@ -57,4 +57,7 @@ module.exports = {
     //GP-UNF
     gpUNF: './assets/script/gpform/GP-UNF/index.js',
     gpUNFShow: './assets/script/gpform/GP-UNF/show.js',
+
+    //GP-UNA
+    gpUNAShow: './assets/script/gpform/GP-UNA/show.js',
 };
