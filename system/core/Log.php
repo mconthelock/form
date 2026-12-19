@@ -170,6 +170,11 @@ class CI_Log {
 	 */
 	public function write_log($level, $msg)
 	{
+        // IS DEV.
+		$server = 'Server:'.gethostname();
+		$client = isset($_SERVER['REMOTE_ADDR']) ? 'Client:'.$_SERVER['REMOTE_ADDR'] : 'Client:';
+		$msg = $server.' '.$client.' -->'.$msg;
+        
 		if ($this->_enabled === FALSE)
 		{
 			return FALSE;
