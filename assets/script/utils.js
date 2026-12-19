@@ -378,17 +378,27 @@ export const stampApp = (data) => {
         recentApp = [];
     }
 
-    const value = recentApp.data || [];
-    const existingAppIndex = value.findIndex(
-        (app) => app.id == data.id && app.user == $('#login-id').val(),
-    );
+    const currentUser = data.user || $('#user-login').attr('empno');
+    const entry = {
+        ...data,
+        user: currentUser,
+        updateDate: new Date().toISOString(),
+    };
+    const keyOf = (app) =>
+        `${app.user || ''}::${app.id != null && app.id !== '' ? app.id : app.url || ''}`;
 
-    if (existingAppIndex !== -1) {
-        value[existingAppIndex].updateDate = new Date().toISOString();
-    } else {
-        value.push(data);
-    }
-    value.sort((a, b) => new Date(b.updateDate) - new Date(a.updateDate));
+    const seen = new Set([keyOf(entry)]);
+    const rest = (recentApp.data || [])
+        .slice()
+        .sort((a, b) => new Date(b.updateDate) - new Date(a.updateDate))
+        .filter((app) => {
+            const key = keyOf(app);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+
+    const value = [entry, ...rest];
     localStorage.setItem(
         'recentapp',
         JSON.stringify({ ver: process.env.VERSION, data: value }),

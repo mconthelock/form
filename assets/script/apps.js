@@ -97,8 +97,21 @@ document.addEventListener(
     true,
 );
 
+const silenceViewTransition = (vt) => {
+    vt?.ready?.catch(() => {});
+    vt?.finished?.catch(() => {});
+    vt?.updateCallbackDone?.catch(() => {});
+};
+
+window.addEventListener('pagereveal', (event) => {
+    if (event.viewTransition) {
+        silenceViewTransition(event.viewTransition);
+    }
+});
+
 window.addEventListener('pageswap', (event) => {
     if (!event.viewTransition) return;
+    silenceViewTransition(event.viewTransition);
     if (document.documentElement.classList.contains('leaving-app')) {
         event.viewTransition.skipTransition();
         return;

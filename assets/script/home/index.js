@@ -3,7 +3,6 @@ import { setCookie } from '@amec/webasset/jsCookie';
 import { encryptText } from '@amec/webasset/crypto';
 import { showLoader } from '@amec/webasset/preloader';
 import { showErrorMessage } from '@amec/webasset/utils';
-import { createCarousel } from '@amec/webasset/api/gpreport';
 import { directlogin } from '@amec/webasset/api/auth';
 import { stampApp } from '../utils';
 import driverObj from '../tour/home';
@@ -12,6 +11,7 @@ import {
     setRecentApps,
     setAmecwebLinks,
     formCounter,
+    createHomeCarousel,
 } from './data';
 
 $(document).ready(async function (e) {
@@ -26,7 +26,7 @@ $(document).ready(async function (e) {
         await setRecentApps();
         await setAmecwebLinks();
         await rendorFormCount();
-        await createCarousel();
+        await createHomeCarousel();
         // await driverObj.drive();
     } catch (error) {
         console.error(error);
@@ -37,6 +37,7 @@ $(document).ready(async function (e) {
 
 $(document).on('click', '.links-stamp', async function (e) {
     e.preventDefault();
+    let navigating = false;
     try {
         await showLoader();
         const curent = {
@@ -61,6 +62,7 @@ $(document).on('click', '.links-stamp', async function (e) {
         if (curent.target === '_blank') {
             window.open(curent.url);
         } else {
+            navigating = true;
             window.location.href = curent.url;
         }
     } catch (error) {
@@ -68,7 +70,9 @@ $(document).on('click', '.links-stamp', async function (e) {
         showErrorMessage(error);
         return;
     } finally {
-        await showLoader({ show: false });
+        if (!navigating) {
+            await showLoader({ show: false });
+        }
     }
 });
 

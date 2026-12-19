@@ -307,6 +307,38 @@ async function createFormTable(data) {
     const status = FORM_STATUS_META;
     const lastApproved = getLastApproved;
 
+    const buildFormMeta = (data, row) => {
+        const hash = CryptoJS.MD5(user);
+        const formno = `${data.formmst.VANAME || ''}${row.CYEAR2.slice(-2)}-${(
+            '000000' + row.NRUNNO
+        ).slice(-6)}`;
+        const serve = data.VFORMPAGE.startsWith('http')
+            ? data.VFORMPAGE.startsWith('https')
+                ? data.VFORMPAGE
+                : window.location.protocol === 'https:'
+                  ? data.VFORMPAGE.replace(/^http:\/\//i, 'https://')
+                  : data.VFORMPAGE
+            : `https://webflow.mitsubishielevatorasia.co.th/${String(data.VFORMPAGE || '').replace(/^\/+/, '')}`;
+        const conjunction = serve.includes('?') ? '&' : '?';
+        const statusTargetMap = {
+            0: 'draft',
+            1: 'waitapprove',
+            2: 'comming',
+            3: 'mine',
+            4: 'approved',
+            5: 'represent',
+            6: 'finish',
+        };
+        const callbackBp = `${process.env.APP_ENV}/webform/form/callback?to=${statusTargetMap[pagestatus] || 'waitapprove'}`;
+        const url = `${serve}${conjunction}no=${data.NFRMNO}&orgNo=${data.VORGNO}&y=${data.CYEAR}&y2=${data.CYEAR2}&runNo=${data.NRUNNO}&empno=${user}&empnolv=${hash.toString().toUpperCase()}&bp=${encodeURIComponent(callbackBp)}`;
+        const formName = String(data.formmst?.VNAME || '').replace(
+            /"/g,
+            '&quot;',
+        );
+        const title = pageId || 'nav-form-waitapprove';
+        return { formno, url, formName, title };
+    };
+
     const opt = { ...tableOption };
     opt.dom =
         '<"overflow-x-auto"t><"dt-footer-bar px-4 py-3 bg-base-100 border-t border-base-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs wf-mute"<"table-info"i><"table-page"p>>';
@@ -334,45 +366,17 @@ async function createFormTable(data) {
             title: 'Form No.',
             className: 'text-nowrap',
             render: (data, type, row) => {
-                const hash = CryptoJS.MD5(user);
-                const formno = `${data.formmst.VANAME || ''}${row.CYEAR2.slice(-2)}-${(
-                    '000000' + row.NRUNNO
-                ).slice(-6)}`;
+                const { formno, url, formName, title } = buildFormMeta(
+                    data,
+                    row,
+                );
                 if (type === 'display') {
-                    //console.log(document.URL);
-                    const serve = data.VFORMPAGE.startsWith('http')
-                        ? data.VFORMPAGE.startsWith('https')
-                            ? data.VFORMPAGE
-                            : window.location.protocol === 'https:'
-                              ? data.VFORMPAGE.replace(
-                                    /^http:\/\//i,
-                                    'https://',
-                                )
-                              : data.VFORMPAGE
-                        : `https://webflow.mitsubishielevatorasia.co.th/${String(data.VFORMPAGE || '').replace(/^\/+/, '')}`;
-                    const conjunction = serve.includes('?') ? '&' : '?';
-                    const statusTargetMap = {
-                        0: 'draft',
-                        1: 'waitapprove',
-                        2: 'comming',
-                        3: 'mine',
-                        4: 'approved',
-                        5: 'represent',
-                        6: 'finish',
-                    };
-                    const callbackBp = `${process.env.APP_ENV}/webform/form/callback?to=${statusTargetMap[pagestatus] || 'waitapprove'}`;
-                    const url = `${serve}${conjunction}no=${data.NFRMNO}&orgNo=${data.VORGNO}&y=${data.CYEAR}&y2=${data.CYEAR2}&runNo=${data.NRUNNO}&empno=${user}&empnolv=${hash.toString().toUpperCase()}&bp=${encodeURIComponent(callbackBp)}`;
-                    const formName = String(data.formmst?.VNAME || '').replace(
-                        /"/g,
-                        '&quot;',
-                    );
                     return `<div class="inline-flex items-center gap-1.5">
-                        <a class="inline-flex items-center font-mono text-sm font-bold text-primary bg-primary/10 border border-primary/25 px-2.5 py-1 hover:bg-primary hover:text-primary-content transition-colors link-self" href="#" data-title="${pageId || 'nav-form-waitapprove'}" data-code="${formno}" data-name="${formName}" data-url="${url}">${formno}</a>
+                        <a class="inline-flex items-center font-mono text-sm font-bold text-primary bg-primary/10 border border-primary/25 px-2.5 py-1 hover:bg-primary hover:text-primary-content transition-colors link-self" href="#" data-title="${title}" data-code="${formno}" data-name="${formName}" data-url="${url}">${formno}</a>
                         <button type="button" class="btn btn-xs btn-ghost btn-square border border-base-300 text-base-content/70 hover:text-primary hover:border-primary copy-formno" data-formno="${formno}" title="Copy Form No." aria-label="Copy Form No.">
                             <i class="fi fi-rr-copy text-xs"></i>
                         </button>
                     </div>`;
-                    //return `<a class="text-primary" href="${url}">${formno}</a>`;
                 }
                 return formno;
             },
@@ -570,6 +574,37 @@ async function createFormTable(data) {
                 }
 
                 return diffDays;
+            },
+        },
+        {
+            data: 'form',
+            title: 'Action',
+            orderable: false,
+            searchable: false,
+            className: 'text-center text-nowrap! align-middle',
+            render: (data, type, row) => {
+                if (type !== 'display') return '';
+                const { formno, url, formName, title } = buildFormMeta(
+                    data,
+                    row,
+                );
+                const isDraft =
+                    pagestatus == '0' || String(data?.CST ?? '') === '0';
+                const isActionable = pagestatus == '1' || pagestatus == '5';
+                const label = isDraft ? 'Edit' : isActionable ? 'Open' : 'View';
+                const icon =
+                    isDraft || isActionable ? 'fi-rr-edit' : 'fi-rr-eye';
+                return `<a href="#"
+                    class="btn btn-sm btn-outline btn-primary inline-flex items-center gap-1.5 link-self"
+                    data-title="${title}"
+                    data-code="${formno}"
+                    data-name="${formName}"
+                    data-url="${url}"
+                    title="${label} ${formno}"
+                    aria-label="${label} ${formno}">
+                    <i class="fi ${icon} text-sm"></i>
+                    <span>${label}</span>
+                </a>`;
             },
         },
     ];
