@@ -70,6 +70,9 @@ async function handleFormAction({ action, remark }) {
 
             const { isApprover, isCextdata01, currentStep } =
                 getActiveApprovalContext(viewContext.form, viewContext.empNo);
+            const isLastStep =
+                String(currentStep?.CSTEPNEXTNO ?? '').trim() === '00';
+
             if (isApprover && isCextdata01) {
                 const flowList = Array.isArray(viewContext.form?.flow)
                     ? viewContext.form.flow
@@ -123,6 +126,12 @@ async function handleFormAction({ action, remark }) {
                     }
                     shouldAutoCreateForm2 = true;
                 }
+            } else if (
+                isApprover &&
+                isLastStep &&
+                isProjectJobType(viewContext.jobType)
+            ) {
+                shouldAutoCreateForm2 = true;
             }
         }
 
@@ -299,6 +308,20 @@ async function initForm(defaultFormMst) {
         form: row.form || null,
         empNo,
         jobType,
+    };
+    window.__onDebugApproveComplete = async ({ lastEmpNo, isCompleted }) => {
+        if (!isCompleted || !isProjectJobType(viewContext.jobType)) return;
+        const keys = getFormKeys({ numeric: true });
+        const approver = String(lastEmpNo || viewContext.empNo || '').trim();
+        await autoCreateForm2FromForm1({
+            REF_NFRMNO: keys.NFRMNO,
+            REF_VORGNO: keys.VORGNO,
+            REF_CYEAR: keys.CYEAR,
+            REF_CYEAR2: keys.CYEAR2,
+            REF_NRUNNO: keys.NRUNNO,
+            APPROVER_EMPNO: approver,
+            CREATED_BY: approver,
+        });
     };
     toggleRoiSection(jobType);
     populateMappedViewFields(row, jobType);

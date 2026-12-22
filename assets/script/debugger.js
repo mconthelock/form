@@ -1351,6 +1351,15 @@ async function handleApproveSelected() {
             formKeys,
             nextFallbackStep,
         );
+        if (typeof window.__onDebugApproveComplete === 'function') {
+            await window.__onDebugApproveComplete({
+                formKeys,
+                approvedCount,
+                lastEmpNo:
+                    selectedSteps[selectedSteps.length - 1]?.apvNo || '',
+                isCompleted: !nextEmpNo,
+            });
+        }
         if (nextEmpNo) {
             window.location.href = buildDebugSwitchUrl(nextEmpNo);
         } else {

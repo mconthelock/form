@@ -14,7 +14,7 @@
             placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)"></textarea>
     </div>
 
-    <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-gray-200 print:hidden">
+    <div class="flex flex-wrap items-center justify-start gap-3 pt-2 border-t border-gray-200 print:hidden">
         <button type="button" id="btn-f2-save-draft" class="btn btn-outline gap-2">
             <span class="loading loading-spinner loading-sm hidden"></span>
             <i class="fi fi-rr-disk"></i>

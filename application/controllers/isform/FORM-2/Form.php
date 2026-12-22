@@ -15,7 +15,7 @@ class Form extends MY_Controller {
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-FORM2';
         $this->viewDir = 'isform/FORM-2';
-        $this->debug = true;
+        $this->debug = false;
     }
 
     private function getForm2($condition = []) {

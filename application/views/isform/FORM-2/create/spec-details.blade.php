@@ -9,8 +9,9 @@
         <div class="text-sm text-gray-500">รายละเอียด Spec ที่สรุปร่วมกันระหว่าง User และ IS เพื่อใช้พัฒนาโปรแกรม</div>
     </div>
 </header>
+
 <div class="bg-white p-5 flex flex-col gap-4">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-1 gap-4">
         <div class="flex flex-col gap-1">
             <label for="f2-scope-in" class="font-mono text-sm font-bold uppercase text-gray-700">
                 In-Scope <span class="text-error">*</span>
@@ -29,7 +30,7 @@
             <label for="f2-scope-out" class="font-mono text-sm font-bold uppercase text-gray-700">
                 Out-of-Scope
             </label>
-            <div class="text-xs text-gray-500">ขอบเขตที่ไม่รวมในเฟสนี้ (ป้องกัน Spec ไหล)</div>
+            <div class="text-xs text-gray-500">ขอบเขตที่ไม่รวมในเฟสนี้</div>
             @if ($isView)
                 <div id="f2-scope-out-view"
                     class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-20 text-base text-gray-800 whitespace-pre-wrap">
