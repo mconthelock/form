@@ -1,4 +1,5 @@
 import { fetchUtils, fetchMsgErr } from '@amec/webasset/api/fetch-utils';
+import { downloadOrOpenFile } from '@amec/webasset/api/file';
 import { displayEmpInfo } from '@amec/webasset/indexDB';
 import { formatDate } from '@amec/webasset/dayjs';
 import { showConfirm, showMessage } from '@amec/webasset/utils';
@@ -105,28 +106,32 @@ export async function renderGateHeader(row, defaultMaster) {
     return formObj;
 }
 
-export async function renderEmployeeBadge(selector, empno) {
+export async function renderEmployeeBadge(selector, empno, fallbackUser = null) {
     const code = String(empno ?? '').trim();
     if (!code) {
         $(selector).text('-');
         return null;
     }
+    const renderUser = (user) => {
+        const org = [user.SDIV, user.SDEPT, user.SSEC]
+            .filter(Boolean)
+            .join(' / ');
+        $(selector).html(
+            `<div class="font-semibold text-gray-800">${escapeHtml(user.SNAME || code)} <span class="font-mono text-gray-500">(${escapeHtml(user.SEMPNO || code)})</span></div>` +
+                (org
+                    ? `<div class="text-xs text-gray-500 mt-0.5">${escapeHtml(org)}</div>`
+                    : ''),
+        );
+        return user;
+    };
     try {
         const user = await displayEmpInfo(code);
-        if (user) {
-            const org = [user.SDIV, user.SDEPT, user.SSEC]
-                .filter(Boolean)
-                .join(' / ');
-            $(selector).html(
-                `<div class="font-semibold text-gray-800">${escapeHtml(user.SNAME || code)} <span class="font-mono text-gray-500">(${escapeHtml(user.SEMPNO || code)})</span></div>` +
-                    (org
-                        ? `<div class="text-xs text-gray-500 mt-0.5">${escapeHtml(org)}</div>`
-                        : ''),
-            );
-            return user;
-        }
+        if (user) return renderUser(user);
     } catch {
-        // Fallback to raw empno
+        // Fallback to API-provided user info or raw empno
+    }
+    if (fallbackUser && (fallbackUser.SNAME || fallbackUser.SEMPNO)) {
+        return renderUser(fallbackUser);
     }
     $(selector).text(code);
     return null;
@@ -197,7 +202,7 @@ export function renderGateReference(row, empNo = '') {
     const devPic = String(row?.DEV_PIC || row?.DEVELOPER || '').trim();
     const devSeq = row?.DEV_SEQ ?? devAssign?.DEV_SEQ ?? '';
     if ($('#gate-ref-dev').length) {
-        renderEmployeeBadge('#gate-ref-dev', devPic);
+        renderEmployeeBadge('#gate-ref-dev', devPic, row?.devInfo || null);
     }
     if ($('#gate-ref-dev-seq').length) {
         $('#gate-ref-dev-seq').text(devSeq !== '' ? `#${devSeq}` : '-');
@@ -249,31 +254,79 @@ export function renderGateAttachments(selector, files = []) {
                 f?.FILE_NAME ||
                 f?.FILENAME ||
                 f?.ORIGINAL_NAME ||
+                f?.FILE_FNAME ||
                 f?.name ||
                 'Attachment';
-            const tag = f?.FILE_TYPE || f?.CATEGORY || f?.FIELD_NAME || '';
-            const url = f?.FILE_URL || f?.URL || f?.url || '#';
+            const rawTag = String(
+                f?.CATEGORY || f?.FIELD_NAME || f?.FILE_TYPE || '',
+            ).trim();
+            const tag = rawTag && !/^\d+$/.test(rawTag) ? rawTag : '';
+            const baseDir = String(f?.FILE_PATH || '').trim();
+            const storedName = String(f?.FILE_FNAME || '').trim();
+            const url = String(f?.FILE_URL || f?.URL || f?.url || '').trim();
             const size = f?.FILE_SIZE
                 ? ` (${(Number(f.FILE_SIZE) / 1024).toFixed(1)} KB)`
                 : '';
+
+            const useApiDownload = Boolean(baseDir && storedName);
+            const dataAttrs = useApiDownload
+                ? `data-base-dir="${escapeHtml(baseDir)}" data-stored-name="${escapeHtml(storedName)}" data-original-name="${escapeHtml(name)}"`
+                : '';
+
+            const nameEl = useApiDownload
+                ? `<a href="#" ${dataAttrs} class="link link-primary font-medium truncate gate-download-file">${escapeHtml(name)}</a>`
+                : url && url !== '#'
+                  ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="link link-primary font-medium truncate">${escapeHtml(name)}</a>`
+                  : `<span class="font-medium text-gray-800 truncate">${escapeHtml(name)}</span>`;
+
+            const actionEl = useApiDownload
+                ? `<button type="button" ${dataAttrs} class="btn btn-sm btn-ghost text-primary print:hidden gate-download-file">
+                        <i class="fi fi-rr-download"></i> Download
+                   </button>`
+                : url && url !== '#'
+                  ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-ghost text-primary print:hidden">
+                        <i class="fi fi-rr-download"></i> Open
+                     </a>`
+                  : '';
 
             return `<li class="flex flex-wrap items-center justify-between gap-2 bg-white border border-gray-300 px-3 py-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <i class="fi fi-rr-clip text-gray-500 shrink-0"></i>
                     ${tag ? `<span class="badge badge-sm badge-neutral font-mono">${escapeHtml(tag)}</span>` : ''}
-                    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
-                        class="link link-primary font-medium truncate">${escapeHtml(name)}</a>
+                    ${nameEl}
                     <span class="text-xs text-gray-400">${escapeHtml(size)}</span>
                 </div>
-                <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
-                    class="btn btn-sm btn-ghost text-primary print:hidden">
-                    <i class="fi fi-rr-download"></i> Open
-                </a>
+                ${actionEl}
             </li>`;
         })
         .join('');
 
     $container.html(`<ul class="flex flex-col gap-2">${html}</ul>`);
+
+    $(document)
+        .off('click.gateDownloadFile', '.gate-download-file')
+        .on('click.gateDownloadFile', '.gate-download-file', async function (e) {
+            e.preventDefault();
+            const baseDir = $(this).attr('data-base-dir');
+            const storedName = $(this).attr('data-stored-name');
+            const originalName = $(this).attr('data-original-name') || storedName;
+            if (!baseDir || !storedName) return;
+
+            try {
+                await downloadOrOpenFile({
+                    baseDir,
+                    storedName,
+                    originalName,
+                    mode: 'download',
+                });
+            } catch (err) {
+                console.error('Error downloading gate attachment:', err);
+                await showMessage(
+                    fetchMsgErr(err) || 'ไม่สามารถดาวน์โหลดไฟล์แนบได้',
+                    'error',
+                );
+            }
+        });
 }
 
 export function renderRefChips(selector, refs = [], emptyText = 'ไม่มีรายการอ้างอิง') {

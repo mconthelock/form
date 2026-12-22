@@ -8,6 +8,7 @@ import { showMessage } from '@amec/webasset/utils';
 import {
     addDeveloperIsDev,
     deleteDeveloperIsDev,
+    updatePlanYearIsDev,
     getForm2ByForm1,
 } from './data.js';
 import {
@@ -39,6 +40,7 @@ let devAssignState = {
     editable: false,
     isNonProject: false,
     empNo: '',
+    planYear: null,
     developers: [],
     candidates: [],
     form2: null,
@@ -197,8 +199,68 @@ function renderDeveloperTable() {
     syncAddDeveloperButtonState();
 }
 
+function parsePlanYear(value) {
+    const raw = String(value ?? '').trim();
+    if (!/^\d{4}$/.test(raw)) return null;
+    const year = Number(raw);
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+}
+
+function renderPlanYearDisplay(year) {
+    $('#step01-planyear-display').text(year ? String(year) : '-');
+}
+
+async function savePlanYear(planYear, { silent = false } = {}) {
+    const $btn = $('#btn-save-planyear');
+    const $input = $('#dev-planyear-input');
+    setButtonLoading($btn, true);
+    $input.prop('disabled', true);
+    setFeedback(FEEDBACK_SEL, '');
+
+    try {
+        const res = await updatePlanYearIsDev({
+            ...getFormKeys({ numeric: true }),
+            PLANYEAR: planYear,
+        });
+        if (res === false || res?.status === false) {
+            const errMsg = res?.message || 'ไม่สามารถบันทึก Plan Year ได้';
+            setFeedback(FEEDBACK_SEL, errMsg, 'error');
+            await showMessage(errMsg);
+            return false;
+        }
+
+        devAssignState.planYear = planYear;
+        renderPlanYearDisplay(planYear);
+        setFeedback(FEEDBACK_SEL, 'บันทึก Plan Year เรียบร้อยแล้ว', 'success');
+        if (!silent) {
+            await showMessage('บันทึก Plan Year เรียบร้อยแล้ว', 'success');
+        }
+        return true;
+    } catch (err) {
+        console.error('Error updating plan year:', err);
+        const errMsg = 'เกิดข้อผิดพลาดในการบันทึก Plan Year';
+        setFeedback(FEEDBACK_SEL, errMsg, 'error');
+        await showMessage(errMsg);
+        return false;
+    } finally {
+        setButtonLoading($btn, false);
+        $input.prop('disabled', false);
+    }
+}
+
 export async function validateDeveloperAssignmentBeforeApprove() {
     if (!devAssignState.editable) return true;
+
+    const rawYear = String($('#dev-planyear-input').val() ?? '').trim();
+    const parsedYear = parsePlanYear(rawYear);
+    if (!parsedYear) {
+        const msg = 'กรุณาระบุ Plan Year เป็นปี ค.ศ. 4 หลัก (2000-2100)';
+        setFeedback(FEEDBACK_SEL, msg, 'error');
+        $('#dev-planyear-input').trigger('focus');
+        await showMessage(msg);
+        return false;
+    }
+
     if (devAssignState.developers.length === 0) {
         await showMessage(
             'กรุณาเพิ่มผู้รับผิดชอบ (IS-Developer) อย่างน้อย 1 คนก่อนอนุมัติ',
@@ -211,6 +273,12 @@ export async function validateDeveloperAssignmentBeforeApprove() {
         );
         return false;
     }
+
+    if (parsedYear !== devAssignState.planYear) {
+        const saved = await savePlanYear(parsedYear, { silent: true });
+        if (!saved) return false;
+    }
+
     return true;
 }
 
@@ -224,16 +292,21 @@ export async function initDeveloperAssignment(row, empNo) {
     const isProject = isProjectJobType(jobType);
     const isNonProject = isNonProjectJobType(jobType);
     const developers = Array.isArray(row.developers) ? [...row.developers] : [];
+    const initialPlanYear = parsePlanYear(row.PLANYEAR);
 
     devAssignState = {
         editable: isEditable,
         isProject,
         isNonProject,
         empNo: String(empNo ?? '').trim(),
+        planYear: initialPlanYear,
         developers,
         candidates: [],
         form2: null,
     };
+
+    renderPlanYearDisplay(initialPlanYear);
+    $('#dev-planyear-input').val(initialPlanYear ?? '');
 
     if (!isEditable && developers.length === 0) {
         $('#step01-developer-section').addClass('hidden');
@@ -315,6 +388,21 @@ export async function initDeveloperAssignment(row, empNo) {
 
     renderForm2Banner();
     renderDeveloperTable();
+
+    $(document)
+        .off('click.devAssign', '#btn-save-planyear')
+        .on('click.devAssign', '#btn-save-planyear', async function () {
+            if (!devAssignState.editable) return;
+            const parsedYear = parsePlanYear($('#dev-planyear-input').val());
+            if (!parsedYear) {
+                const msg = 'กรุณาระบุ Plan Year เป็นปี ค.ศ. 4 หลัก (2000-2100)';
+                setFeedback(FEEDBACK_SEL, msg, 'error');
+                $('#dev-planyear-input').trigger('focus');
+                await showMessage(msg);
+                return;
+            }
+            await savePlanYear(parsedYear);
+        });
 
     $(document)
         .off('click.devAssign', '#btn-add-developer')

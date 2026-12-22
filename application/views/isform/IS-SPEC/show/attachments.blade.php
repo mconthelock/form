@@ -6,7 +6,7 @@
     </div>
 </header>
 <div class="bg-white p-5 flex flex-col gap-4">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div id="spec-categorized-files-wrap" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
             <label class="font-mono text-sm font-bold uppercase text-gray-700">Specification File</label>
             <div id="spec-file-main-view" class="bg-gray-50 border border-gray-300 p-3 min-h-14">
@@ -22,7 +22,7 @@
     </div>
 
     <div class="flex flex-col gap-1">
-        <label class="font-mono text-sm font-bold uppercase text-gray-700">Additional Files</label>
+        <label id="spec-extra-files-label" class="font-mono text-sm font-bold uppercase text-gray-700">Additional Files</label>
         <div id="spec-extra-files-view" class="bg-gray-50 border border-gray-300 p-3 min-h-14">
             <span class="text-sm text-gray-400">ไม่มีเอกสารแนบเพิ่มเติม</span>
         </div>

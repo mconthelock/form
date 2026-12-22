@@ -2,6 +2,7 @@ import '@flaticon/flaticon-uicons/css/all/all.css';
 import { fetchMsgErr } from '@amec/webasset/api/fetch-utils';
 import {
     escapeHtml,
+    getGateFormKeys,
     getGateQueryPayload,
     renderEmployeeBadge,
     renderGateAttachments,
@@ -13,6 +14,7 @@ import {
 import {
     DEFAULT_SPEC_MST,
     SPEC_DEV_TYPE_LABELS,
+    resolveDivisionLabel,
     searchFormIsSpec,
 } from './data.js';
 
@@ -89,7 +91,7 @@ function partitionSpecFiles(row) {
     return { mainFiles, ddFiles, extraFiles };
 }
 
-function populateSpecFields(row) {
+async function populateSpecFields(row) {
     $('#spec-title-view').text(row.SPEC_TITLE || row.TITLE || '-');
 
     const devTypeKey = String(row.DEV_TYPE ?? '').trim();
@@ -102,8 +104,8 @@ function populateSpecFields(row) {
     );
 
     const divText = row.DIV_NAME
-        ? `${row.DIV_CODE || ''} - ${row.DIV_NAME}`
-        : row.DIV_CODE || '-';
+        ? `${row.DIV_CODE || ''} — ${row.DIV_NAME}`
+        : await resolveDivisionLabel(row.DIV_CODE);
     $('#spec-div-view').text(divText);
 
     const programText =
@@ -121,18 +123,28 @@ function populateSpecFields(row) {
     $('#spec-remark-view').text(row.REMARK || '-');
 
     const { mainFiles, ddFiles, extraFiles } = partitionSpecFiles(row);
-    renderSingleFile('#spec-file-main-view', mainFiles.length ? mainFiles : null);
-    renderSingleFile('#spec-file-dd-view', ddFiles.length ? ddFiles : null);
-    renderGateAttachments('#spec-extra-files-view', extraFiles);
+    const hasCategorized = mainFiles.length > 0 || ddFiles.length > 0;
+    if (hasCategorized) {
+        $('#spec-categorized-files-wrap').removeClass('hidden');
+        $('#spec-extra-files-label').text('Additional Files');
+        renderSingleFile('#spec-file-main-view', mainFiles.length ? mainFiles : null);
+        renderSingleFile('#spec-file-dd-view', ddFiles.length ? ddFiles : null);
+        renderGateAttachments('#spec-extra-files-view', extraFiles);
+    } else {
+        $('#spec-categorized-files-wrap').addClass('hidden');
+        $('#spec-extra-files-label').text('Specification & Reference Files');
+        renderGateAttachments('#spec-extra-files-view', extraFiles);
+    }
 }
 
 async function initSpecViewPage() {
-    const payload = getGateQueryPayload();
-    const empNo = payload.EMPNO;
+    const query = getGateQueryPayload();
+    const formKeys = getGateFormKeys();
+    const empNo = query.EMPNO;
 
     let row = null;
     try {
-        row = await searchFormIsSpec(payload);
+        row = await searchFormIsSpec(formKeys);
     } catch (err) {
         console.error('Failed to load IS-SPEC:', err);
         await renderGateHeader(null, DEFAULT_SPEC_MST);
@@ -149,9 +161,12 @@ async function initSpecViewPage() {
     }
 
     const formObj = await renderGateHeader(row, DEFAULT_SPEC_MST);
+    $('#spec-draft-alert').toggleClass('hidden', String(formObj?.CST ?? '') !== '0');
     renderGateReference(row, empNo);
-    await renderEmployeeBadge('#spec-reviewer-view', row.REVIEWER);
-    populateSpecFields(row);
+    await Promise.all([
+        renderEmployeeBadge('#spec-reviewer-view', row.REVIEWER, row.reviewerInfo || null),
+        populateSpecFields(row),
+    ]);
 
     await setupGateApproval({
         formObj,

@@ -10,6 +10,11 @@
             <span class="gate-load-error-msg"></span>
         </div>
 
+        <div id="spec-draft-alert" class="hidden alert alert-info">
+            <i class="fi fi-rr-info"></i>
+            <span>เอกสารฉบับนี้ยังอยู่ในสถานะ Draft ยังไม่ถูกส่งเข้าสู่ขั้นตอนการอนุมัติ</span>
+        </div>
+
         {{-- Section 01: Reference FORM-1 & Developer Context --}}
         <section class="bg-gray-200 border border-gray-300">
             @include('isform/IS-SPEC/show/reference')

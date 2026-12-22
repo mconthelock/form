@@ -364,6 +364,14 @@ export async function deleteDeveloperIsDev(data) {
     });
 }
 
+export async function updatePlanYearIsDev(data) {
+    return postAjax({
+        url: `${process.env.APP_API}/form/is/is-dev/plan-year/update`,
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+    });
+}
+
 export async function autoCreateForm2FromForm1(data) {
     return postAjax({
         url: `${process.env.APP_API}/form/is/is-form2/auto-create`,

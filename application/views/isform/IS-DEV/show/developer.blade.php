@@ -9,13 +9,32 @@
             <div class="text-sm text-gray-500">กำหนดผู้รับผิดชอบ (Person in Charge) และแผนเวลาการทำงาน</div>
         </div>
     </div>
-    <div class="text-xs text-gray-600 bg-white border border-gray-300 px-3 py-1.5">
-        ผู้รับผิดชอบ: <span id="step01-dev-count" class="font-semibold text-gray-800">0 คน</span>
+    <div class="flex flex-wrap items-center gap-2">
+        <div class="text-xs text-gray-600 bg-white border border-gray-300 px-3 py-1.5">
+            Plan Year: <span id="step01-planyear-display" class="font-semibold font-mono text-gray-800">-</span>
+        </div>
+        <div class="text-xs text-gray-600 bg-white border border-gray-300 px-3 py-1.5">
+            ผู้รับผิดชอบ: <span id="step01-dev-count" class="font-semibold text-gray-800">0 คน</span>
+        </div>
     </div>
 </header>
 <div class="bg-white p-5 flex flex-col gap-4">
     <div id="step01-dev-form"
         class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3 items-end p-4 bg-gray-50 border border-gray-300">
+        <div class="lg:col-span-6 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end pb-3 border-b border-gray-200">
+            <div class="lg:col-span-2 flex flex-col gap-1">
+                <label for="dev-planyear-input" class="font-mono text-xs font-bold uppercase text-gray-700">Plan Year</label>
+                <input type="number" id="dev-planyear-input" name="PLANYEAR" min="2000" max="2100" step="1"
+                    class="input input-bordered w-full bg-white text-sm font-mono" placeholder="YYYY เช่น 2026">
+            </div>
+            <div class="lg:col-span-2">
+                <button type="button" id="btn-save-planyear" class="btn btn-outline btn-neutral w-full gap-2">
+                    <span class="loading loading-spinner loading-sm hidden"></span>
+                    <i class="fi fi-rr-disk"></i>
+                    <span>บันทึก Plan Year</span>
+                </button>
+            </div>
+        </div>
         <div class="lg:col-span-2 flex flex-col gap-1">
             <label for="dev-pic-select" class="font-mono text-xs font-bold uppercase text-gray-700">IS-Developer
                 (PIC)</label>
