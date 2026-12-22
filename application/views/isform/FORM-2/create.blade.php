@@ -24,6 +24,11 @@
         <section class="bg-gray-200 border border-gray-300">
             @include('isform/FORM-2/create/remark-actions')
         </section>
+
+        {{-- Form Flow --}}
+        <div id="form-flow-wrap" class="hidden">
+            @include('layouts/form-flow')
+        </div>
     </main>
 @endsection
 

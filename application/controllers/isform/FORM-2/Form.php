@@ -15,7 +15,7 @@ class Form extends MY_Controller {
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-FORM2';
         $this->viewDir = 'isform/FORM-2';
-        $this->debug = false;
+        $this->debug = true;
     }
 
     private function getForm2($condition = []) {
@@ -42,35 +42,39 @@ class Form extends MY_Controller {
 
         $status = isset($row['STATUS']) ? trim((string)$row['STATUS']) : null;
         $cst = isset($row['form']['CST']) ? trim((string)$row['form']['CST']) : null;
-        $isDraft = ($status === '0' || $cst === '0');
-        if (!$isDraft) return false;
+        if ($cst === '2' || $cst === '3' || $status === '2' || $status === '3') {
+            return false;
+        }
+        if ($cst !== '0' && $status !== '0') {
+            return false;
+        }
 
         $emp = trim((string)$empno);
-        $allowed = array_filter([
-            trim((string)($row['APPROVER_EMPNO'] ?? '')),
-            trim((string)($row['CREATED_BY'] ?? '')),
+        $flow = !empty($row['form']['flow']) && is_array($row['form']['flow']) ? $row['form']['flow'] : [];
+        $currentSteps = array_filter($flow, function ($step) {
+            return isset($step['CSTEPST']) && trim((string)$step['CSTEPST']) === '3';
+        });
+
+        // When the workflow has an active step (CSTEPST === '3'), including after Return
+        // or auto-creation, only the active step approver/representative may open edit mode.
+        if (!empty($currentSteps)) {
+            foreach ($currentSteps as $step) {
+                $apv = trim((string)($step['VAPVNO'] ?? ''));
+                $rep = trim((string)($step['VREPNO'] ?? ''));
+                if ($emp === $apv || $emp === $rep) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Fallback when no active flow step exists yet (pure draft): allow form owner only.
+        $owners = array_filter([
             trim((string)($row['form']['VINPUTER'] ?? '')),
             trim((string)($row['form']['VREQNO'] ?? '')),
-            trim((string)($row['form1']['REQ_PIC'] ?? '')),
         ]);
 
-        if (!empty($row['form1']['developers']) && is_array($row['form1']['developers'])) {
-            foreach ($row['form1']['developers'] as $dev) {
-                if (isset($dev['DEV_PIC']) && trim((string)$dev['DEV_PIC']) !== '') {
-                    $allowed[] = trim((string)$dev['DEV_PIC']);
-                }
-            }
-        }
-
-        if (!empty($row['form']['flow']) && is_array($row['form']['flow'])) {
-            foreach ($row['form']['flow'] as $step) {
-                if (isset($step['VAPVNO']) && trim((string)$step['VAPVNO']) !== '') {
-                    $allowed[] = trim((string)$step['VAPVNO']);
-                }
-            }
-        }
-
-        return in_array($emp, $allowed, true);
+        return in_array($emp, $owners, true);
     }
 
     public function main() {

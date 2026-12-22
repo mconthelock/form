@@ -25,6 +25,9 @@
             @include('isform/FORM-2/show/signoff-panel')
         </section>
 
+        {{-- Form Action --}}
+        @include('layouts/form-action')
+
         {{-- Form Flow --}}
         <div id="form-flow-wrap" class="hidden">
             @include('layouts/form-flow')

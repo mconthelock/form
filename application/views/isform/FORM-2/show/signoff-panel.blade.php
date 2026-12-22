@@ -34,32 +34,6 @@
         </div>
     </div>
 
-    {{-- Remark --}}
-    <div class="flex flex-col gap-1">
-        <label for="f2-signoff-remark" class="font-mono text-sm font-bold uppercase text-gray-700">Sign-Off / Return Remark</label>
-        <textarea id="f2-signoff-remark" rows="2" class="textarea textarea-bordered w-full bg-white text-base"
-            placeholder="ระบุความเห็นเพิ่มเติม หรือเหตุผลหากส่งกลับแก้ไข Spec"></textarea>
-    </div>
-
-    {{-- Action Buttons --}}
-    <div id="f2-signoff-actions" class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-gray-200 print:hidden">
-        <button type="button" id="btn-f2-return" class="btn btn-outline btn-error gap-2">
-            <span class="loading loading-spinner loading-sm hidden"></span>
-            <i class="fi fi-rr-undo"></i>
-            <span>Return to Draft (แก้ไข Spec)</span>
-        </button>
-        <button type="button" id="btn-f2-confirm-user" class="hidden btn btn-primary gap-2">
-            <span class="loading loading-spinner loading-sm hidden"></span>
-            <i class="fi fi-rr-check-circle"></i>
-            <span>Confirm Spec (User Sign-Off)</span>
-        </button>
-        <button type="button" id="btn-f2-confirm-is" class="hidden btn btn-success gap-2">
-            <span class="loading loading-spinner loading-sm hidden"></span>
-            <i class="fi fi-rr-badge-check"></i>
-            <span>Confirm Spec (IS Technical Sign-Off)</span>
-        </button>
-    </div>
-
     {{-- Linked FORM-3 Schedules (shown once Spec Confirmed) --}}
     <div id="f2-linked-form3-wrap" class="hidden border border-green-300 bg-green-50 p-4 flex flex-col gap-3">
         <div class="font-mono text-sm font-bold uppercase text-green-800">

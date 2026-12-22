@@ -6,7 +6,7 @@ import { displayEmpInfo } from '@amec/webasset/indexDB';
 import { setSelect2 } from '@amec/webasset/select2';
 import { setDatePicker } from '@amec/webasset/flatpickr';
 import { showMessage, intVal, showDigits } from '@amec/webasset/utils';
-import { formHeader, formHeaderInfo, formApprovalBtn } from '../../service';
+import { formHeader, formHeaderInfo, formApprovalBtn, formFlowApproval } from '../../service';
 import {
     getObjectiveMst,
     getLaborcost,
@@ -353,6 +353,10 @@ async function initEditForm({ fixedCategory = null, maxRequestType = null } = {}
     const res = data[0];
     // Requester & Input By Info
     await renderFormHeaderAndInfo(res, { editableReq: true });
+    if (Array.isArray(res.form?.flow) && res.form.flow.length > 0) {
+        $('#form-flow-wrap').removeClass('hidden');
+        await formFlowApproval(res.form);
+    }
     if (fixedCategory !== null) {
         $('[data-map="CATEGORY"]').val(fixedCategory);
     } else if (res.CATEGORY !== undefined) {

@@ -30,10 +30,28 @@ trait IsDevFormTrait {
             ? trim((string)$row['form']['CST'])
             : (isset($row['CST']) ? trim((string)$row['CST']) : null);
 
-        $isDraft = ($status === '0' || strtolower((string)$status) === 'draft' || $cst === '0');
+        $emp = trim((string)$empno);
+        $isStatusDraft = ($status === '0' || strtolower((string)$status) === 'draft');
+
+        if ($cst !== null && $cst !== '' && $cst !== '0') {
+            if (!$isStatusDraft) return false;
+            $flow = !empty($row['form']['flow']) && is_array($row['form']['flow']) ? $row['form']['flow'] : [];
+            foreach ($flow as $step) {
+                if (isset($step['CSTEPST']) && trim((string)$step['CSTEPST']) === '3') {
+                    $apv = trim((string)($step['VAPVNO'] ?? ''));
+                    $rep = trim((string)($step['VREPNO'] ?? ''));
+                    if ($emp === $apv || $emp === $rep) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        $isDraft = ($cst === '0') || (($cst === null || $cst === '') && $isStatusDraft);
         $inputBy = $row['INPUTBY'] ?? ($row['INPUT_BY'] ?? ($row['form']['VINPUTER'] ?? ($row['VINPUTER'] ?? '')));
 
-        return $isDraft && trim((string)$empno) === trim((string)$inputBy);
+        return $isDraft && $emp === trim((string)$inputBy);
     }
 
     public function main(){

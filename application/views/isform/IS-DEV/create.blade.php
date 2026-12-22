@@ -36,6 +36,11 @@
 
             {{-- Form Action Bar --}}
             @include('layouts/form-action')
+
+            {{-- Form Flow --}}
+            <div id="form-flow-wrap" class="hidden">
+                @include('layouts/form-flow')
+            </div>
         </main>
     </form>
 @endsection
