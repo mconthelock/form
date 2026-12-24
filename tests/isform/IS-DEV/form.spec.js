@@ -545,7 +545,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
             const response = await createResponsePromise;
 
             expect(response.status()).toBe(200);
-            expect(postedBody).toContain('name="benefit[0][BENEFIT_TYPE]"');
+            expect(postedBody).toContain('name="benefit[0][BENEFIT_TYPE]"\r\n\r\n1');
             expect(postedBody).toContain('name="benefit[0][BENEFIT_CURRENT]"\r\n\r\n10');
             expect(postedBody).toContain('name="benefit[0][BENEFIT_AFTER]"\r\n\r\n50');
             expect(postedBody).toContain('name="manhours[0][POSITION]"\r\n\r\n40');
@@ -674,7 +674,7 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                         ROI_RETURN: '2',
                         benefit: [
                             {
-                                BENEFIT_TYPE: 0,
+                                BENEFIT_TYPE: 1,
                                 BENEFIT_CURRENT: 120,
                                 BENEFIT_AFTER: 40,
                             },
@@ -1667,6 +1667,130 @@ test.describe('IS-DEV Form Controller (application/controllers/isform/IS-DEV/For
                 APPROVER_EMPNO: '11001',
                 CREATED_BY: '11001',
             });
+        });
+
+        test('show() disables approve button and shows ITAdmin notice when active approver is Developer', async ({
+            page,
+        }) => {
+            let doactionCalled = false;
+
+            await page.route('**/flow/doaction', async (route) => {
+                doactionCalled = true;
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ status: true }),
+                });
+            });
+
+            await page.route('**/form/is/is-dev/search', async (route) => {
+                const customData = [
+                    {
+                        ...MOCK_SHOW_DATA[0],
+                        JOBTYPE: '3',
+                        STATUS: '1',
+                        INPUTBY: '12069',
+                        REQBY: '12069',
+                        developers: [
+                            {
+                                DEV_SEQ: 1,
+                                DEV_PIC: '24008',
+                                DEV_TITLE: 'Fix hotfix',
+                                DEV_PLANTIME: 4,
+                                DEV_PLANSTART: '2026-12-03',
+                                DEV_PLANEND: '2026-12-04',
+                                IS_ITGC: '0',
+                                info: MOCK_USERS['24008'],
+                            },
+                        ],
+                        form: {
+                            NFRMNO: 13,
+                            VORGNO: '050601',
+                            CYEAR: '25',
+                            CYEAR2: CURRENT_YEAR,
+                            NRUNNO: 101,
+                            CST: '1',
+                            VREQNO: '12069',
+                            VINPUTER: '12069',
+                            formmst: {
+                                VANAME: 'IS-DEV',
+                                VNAME: 'Computer Program Requisition Form',
+                                VDESC: 'แบบฟอร์มขอพัฒนา / ปรับปรุงโปรแกรมคอมพิวเตอร์',
+                            },
+                            flow: [
+                                {
+                                    CSTEPNO: '--',
+                                    CSTEPNEXTNO: '10',
+                                    CSTEPST: '5',
+                                    CEXTDATA: null,
+                                    VAPVNO: '12069',
+                                    VREPNO: '12069',
+                                    steps: { VNAME: 'Requester' },
+                                },
+                                {
+                                    CSTEPNO: '10',
+                                    CSTEPNEXTNO: '26',
+                                    CSTEPST: '5',
+                                    CEXTDATA: '01',
+                                    VAPVNO: '11001',
+                                    VREPNO: '11001',
+                                    steps: { VNAME: 'IS Section Manager' },
+                                },
+                                {
+                                    CSTEPNO: '26',
+                                    CSTEPNEXTNO: '00',
+                                    CSTEPST: '3',
+                                    CEXTDATA: '02',
+                                    VAPVNO: '24008',
+                                    VREPNO: '24008',
+                                    steps: { VNAME: 'Developer' },
+                                },
+                            ],
+                        },
+                    },
+                ];
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify(customData),
+                });
+            });
+
+            // Developer (active approver) opens the form
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=24008`,
+            );
+
+            await expect(page.locator('#form-data')).toBeVisible();
+            await expect(page.locator('#form-approve')).toBeHidden();
+            await expect(page.locator('#form-reject')).toBeVisible();
+            await expect(page.locator('#form-print')).toBeVisible();
+            await expect(
+                page.locator('#developer-approve-notice'),
+            ).toBeVisible();
+            await expect(
+                page.locator('#developer-approve-notice'),
+            ).toContainText('ITAdmin');
+
+            // Even if someone forces the approve button visible and clicks it, doaction must not fire
+            await page.evaluate(() => {
+                document
+                    .querySelector('#form-approve')
+                    ?.classList.remove('hidden');
+            });
+            await page.locator('#form-approve').click();
+            await page.waitForTimeout(300);
+            expect(doactionCalled).toBe(false);
+
+            // Non-approver opens the same form -> notice must remain hidden
+            await page.goto(
+                `${BASE_URL}/isform/IS-DEV/form/show?no=13&orgNo=050601&y=25&y2=${CURRENT_YEAR}&runno=101&empno=11001`,
+            );
+            await expect(page.locator('#form-data')).toBeVisible();
+            await expect(page.locator('#form-approve')).toBeHidden();
+            await expect(
+                page.locator('#developer-approve-notice'),
+            ).toBeHidden();
         });
     });
 });

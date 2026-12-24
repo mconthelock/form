@@ -65,11 +65,19 @@ async function handleFormAction({ action, remark }) {
         let shouldAutoCreateForm2 = false;
 
         if (action === 'approve') {
+            const { isApprover, isCextdata01, isDeveloperStep, currentStep } =
+                getActiveApprovalContext(viewContext.form, viewContext.empNo);
+
+            if (isApprover && isDeveloperStep) {
+                await showMessage(
+                    'ผู้รับผิดชอบ (Developer) ไม่สามารถอนุมัติแบบฟอร์มจากหน้านี้ได้ กรุณาไปปิดงานที่ระบบ ITAdmin เท่านั้น',
+                );
+                return;
+            }
+
             if (!(await syncStep01ApproverBeforeApprove())) return;
             if (!(await validateDeveloperAssignmentBeforeApprove())) return;
 
-            const { isApprover, isCextdata01, currentStep } =
-                getActiveApprovalContext(viewContext.form, viewContext.empNo);
             const isLastStep =
                 String(currentStep?.CSTEPNEXTNO ?? '').trim() === '00';
 
@@ -284,8 +292,14 @@ async function initForm(defaultFormMst) {
         fallbackHeader: true,
     });
 
+    const { isApprover, isDeveloperStep } = getActiveApprovalContext(
+        row.form,
+        empNo,
+    );
+    const isDeveloperApprover = isApprover && isDeveloperStep;
+
     await formApprovalBtn(row.form || null, {
-        approve: true,
+        approve: !isDeveloperApprover,
         reject: true,
         return: false,
         remark: true,
@@ -295,6 +309,7 @@ async function initForm(defaultFormMst) {
         onReject: handleFormAction,
         onReturn: handleFormAction,
     });
+    $('#developer-approve-notice').toggleClass('hidden', !isDeveloperApprover);
 
     if (Array.isArray(row.form?.flow) && row.form.flow.length > 0) {
         $('#form-flow-wrap').removeClass('hidden');

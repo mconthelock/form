@@ -22,6 +22,7 @@ export const TARGET_APPROVER_DEPT = '050601';
 export const TARGET_APPROVER_POS = '30';
 export const ACTIVE_APPROVER_CEXTDATA = '03';
 export const TARGET_STEP_CEXTDATA = '01';
+export const DEVELOPER_STEP_CEXTDATA = '02';
 export const PROJECT_JOBTYPES = ['1', '2'];
 
 export function isProjectJobType(jobType) {
@@ -210,15 +211,37 @@ export function getActiveApprovalContext(form, empNo) {
         (String(currentStep.VAPVNO ?? '').trim() === empNo ||
             String(currentStep.VREPNO ?? '').trim() === empNo);
     const currentCext = String(currentStep?.CEXTDATA ?? '').trim();
+    const isCextdata01 = currentCext === TARGET_STEP_CEXTDATA;
     const targetStep =
         flowList.find(
             (c) => String(c.CEXTDATA ?? '').trim() === TARGET_STEP_CEXTDATA,
         ) || null;
+    const developerStep = targetStep
+        ? findSystemStep(flowList, targetStep)
+        : null;
+    const currentStepNo = String(currentStep?.CSTEPNO ?? '').trim();
+    const developerStepNo = String(developerStep?.CSTEPNO ?? '').trim();
+    const currentStepName = String(
+        currentStep?.STEPMST?.VNAME ||
+            currentStep?.stepmst?.VNAME ||
+            currentStep?.steps?.VNAME ||
+            '',
+    )
+        .trim()
+        .toLowerCase();
+    const isDeveloperStep =
+        Boolean(currentStep) &&
+        !isCextdata01 &&
+        ((Boolean(developerStepNo) && currentStepNo === developerStepNo) ||
+            (currentCext === DEVELOPER_STEP_CEXTDATA &&
+                String(currentStep?.CSTEPNEXTNO ?? '').trim() === '00') ||
+            currentStepName.includes('developer'));
 
     return {
         isApprover,
         isCextdata03: currentCext === ACTIVE_APPROVER_CEXTDATA,
-        isCextdata01: currentCext === TARGET_STEP_CEXTDATA,
+        isCextdata01,
+        isDeveloperStep,
         currentStep,
         targetStep,
     };

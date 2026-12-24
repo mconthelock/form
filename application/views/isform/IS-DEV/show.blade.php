@@ -39,6 +39,13 @@
         {{-- ROI Summary --}}
         @include('isform/IS-DEV/roi')
 
+        {{-- Developer Approval Restriction Notice --}}
+        <div id="developer-approve-notice" role="alert"
+            class="hidden print:hidden flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-300 text-amber-800 text-sm">
+            <i class="fi fi-rr-info text-lg shrink-0"></i>
+            <span>ผู้รับผิดชอบ (Developer) ไม่สามารถอนุมัติแบบฟอร์มจากหน้านี้ได้ กรุณาไปปิดงานที่ระบบ <strong>ITAdmin</strong> เท่านั้น</span>
+        </div>
+
         {{-- Form Action Bar (View / Print Only) --}}
         @include('layouts/form-action')
         @include('layouts/form-flow')

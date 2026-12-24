@@ -199,7 +199,7 @@ export function collectBenefitData(formData) {
     let i = 0;
     $('#table-benefit tbody tr').each(function () {
         const $row = $(this);
-        const benefitId = $row.data('benefit-id') ?? $row.index();
+        const benefitId = $row.data('benefit-id') ?? $row.index() + 1;
         formData.append(`benefit[${i}][BENEFIT_TYPE]`, benefitId);
         formData.append(
             `benefit[${i}][BENEFIT_CURRENT]`,
