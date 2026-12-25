@@ -106,8 +106,8 @@ function updateTestCaseNumbers() {
 }
 
 function addTestCaseRow(data = null) {
-    const tcId = data?.TC_ID ?? data?.ID ?? '';
-    const moduleName = data?.MODULE ?? '';
+    const tcId = data?.TC_ID ?? data?.ID ?? data?.SEQ ?? '';
+    const moduleName = data?.MAIN_TOPIC ?? data?.MODULE ?? '';
     const scenario = data?.SCENARIO ?? data?.TEST_CASE ?? '';
     const steps = data?.TEST_STEPS ?? '';
     const expected = data?.EXPECTED_RESULT ?? '';
@@ -230,7 +230,14 @@ async function initEditForm() {
         }
 
         // Test cases
-        const testcases = res.testcases || res.TESTCASES || res.items || [];
+        const testcases =
+            res.checksheets ||
+            res.CHECKSHEETS ||
+            res.CHECKSHEET_ITEMS ||
+            res.testcases ||
+            res.TESTCASES ||
+            res.items ||
+            [];
         $('#table-testcases tbody').empty();
         if (Array.isArray(testcases) && testcases.length > 0) {
             testcases.forEach((tc) => addTestCaseRow(tc));

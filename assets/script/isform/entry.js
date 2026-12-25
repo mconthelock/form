@@ -74,4 +74,8 @@ module.exports = {
 
     //IS-CBO: Bring out computer
     computerList: './assets/script/isform/IS-CBO/computer-list.js',
+
+    //IS-MO: Hardware Repair, Software Issue & Software Installation
+    isMo: './assets/script/isform/IS-MO/index.js',
+    isMoView: './assets/script/isform/IS-MO/view.js',
 };

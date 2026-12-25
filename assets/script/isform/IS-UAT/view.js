@@ -33,6 +33,8 @@ let canEditTest = false;
 
 function normalizeTestCases(row) {
     const raw =
+        row?.checksheets ??
+        row?.CHECKSHEETS ??
         row?.CHECKSHEET_ITEMS ??
         row?.testcases ??
         row?.TESTCASES ??
@@ -40,14 +42,18 @@ function normalizeTestCases(row) {
         [];
     const list = parseJsonArray(raw);
     return list.map((tc, idx) => ({
-        id: tc.TC_ID ?? tc.ID ?? tc.id ?? '',
-        no: tc.TC_NO ?? tc.no ?? `TC-${String(idx + 1).padStart(2, '0')}`,
-        module: tc.MODULE ?? tc.module ?? '',
-        scenario: tc.SCENARIO ?? tc.TEST_CASE ?? tc.scenario ?? '-',
-        steps: tc.TEST_STEPS ?? tc.steps ?? '',
-        expected: tc.EXPECTED_RESULT ?? tc.expected ?? '-',
+        id: tc.TC_ID ?? tc.ID ?? tc.SEQ ?? tc.id ?? '',
+        no:
+            String(tc.ITEM_NO || tc.TC_NO || tc.no || '').trim() ||
+            `TC-${String(idx + 1).padStart(2, '0')}`,
+        module: tc.MAIN_TOPIC || tc.MODULE || tc.module || '',
+        scenario: tc.SCENARIO || tc.TEST_CASE || tc.scenario || '-',
+        steps: tc.TEST_STEPS || tc.steps || '',
+        expected: tc.EXPECTED_RESULT || tc.expected || '-',
         actual: tc.ACTUAL_RESULT ?? tc.actual ?? '',
-        result: String(tc.RESULT ?? tc.result ?? 'PENDING').toUpperCase(),
+        result: String(
+            tc.TEST_RESULT || tc.RESULT || tc.result || 'PENDING',
+        ).toUpperCase(),
         remark: tc.REMARK ?? tc.remark ?? '',
         evidenceUrl: tc.EVIDENCE_URL ?? tc.EVIDENCE ?? tc.evidenceUrl ?? '',
         evidenceName: tc.EVIDENCE_NAME ?? tc.evidenceName ?? 'ดูไฟล์หลักฐาน',
@@ -74,6 +80,15 @@ function renderEnvCell(row) {
     }
 }
 
+function getRowResult($row) {
+    if (!canEditTest) {
+        return String(
+            $row.find('.tc-result-readonly').data('result') || 'PENDING',
+        );
+    }
+    return String($row.find('.tc-result:checked').val() || 'PENDING');
+}
+
 function renderTestCasesTable(testcases, editable) {
     const $tbody = $('#table-uat-execution tbody').empty();
     if (!Array.isArray(testcases) || testcases.length === 0) {
@@ -89,17 +104,27 @@ function renderTestCasesTable(testcases, editable) {
         PENDING: '<span class="badge badge-sm badge-warning">Pending</span>',
     };
 
-    testcases.forEach((tc) => {
+    testcases.forEach((tc, idx) => {
         const actualCell = editable
             ? `<textarea class="textarea textarea-bordered textarea-sm w-full tc-actual" rows="2" placeholder="ระบุผลลัพธ์ที่ได้จริง">${escapeHtml(tc.actual)}</textarea>`
             : `<div class="text-sm">${formatTextWithBr(tc.actual)}</div>`;
 
+        const radioName = `tc_result_${idx}`;
         const statusCell = editable
-            ? `<select class="select select-bordered select-sm w-full tc-result">
-                    <option value="PENDING" ${tc.result === 'PENDING' ? 'selected' : ''}>Pending</option>
-                    <option value="PASS" ${tc.result === 'PASS' ? 'selected' : ''}>Pass</option>
-                    <option value="FAIL" ${tc.result === 'FAIL' ? 'selected' : ''}>Fail</option>
-               </select>`
+            ? `<div class="flex flex-col gap-1.5 items-start">
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+                        <input type="radio" name="${radioName}" value="PASS" class="radio radio-sm radio-success tc-result" ${tc.result === 'PASS' ? 'checked' : ''} />
+                        <span class="text-success font-medium">Pass</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+                        <input type="radio" name="${radioName}" value="FAIL" class="radio radio-sm radio-error tc-result" ${tc.result === 'FAIL' ? 'checked' : ''} />
+                        <span class="text-error font-medium">Fail</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+                        <input type="radio" name="${radioName}" value="PENDING" class="radio radio-sm radio-warning tc-result" ${tc.result !== 'PASS' && tc.result !== 'FAIL' ? 'checked' : ''} />
+                        <span class="text-warning font-medium">Pending</span>
+                    </label>
+               </div>`
             : `<div class="tc-result-readonly" data-result="${escapeHtml(tc.result)}">${statusBadgeMap[tc.result] || statusBadgeMap.PENDING}</div>`;
 
         const existingEvidence = tc.evidenceUrl
@@ -144,9 +169,7 @@ function updateStats() {
     let pending = 0;
 
     $rows.each(function () {
-        const val = canEditTest
-            ? $(this).find('.tc-result').val()
-            : $(this).find('.tc-result-readonly').data('result');
+        const val = getRowResult($(this));
         if (val === 'PASS') pass++;
         else if (val === 'FAIL') fail++;
         else pending++;
@@ -177,7 +200,7 @@ function buildTestResultFormData() {
         );
         fd.append(
             `testcases[${i}][RESULT]`,
-            $(this).find('.tc-result').val() ?? 'PENDING',
+            getRowResult($(this)),
         );
         fd.append(
             `testcases[${i}][REMARK]`,
@@ -300,7 +323,7 @@ async function initUatViewPage() {
                 let hasPending = false;
                 let hasFail = false;
                 $rows.each(function () {
-                    const val = $(this).find('.tc-result').val();
+                    const val = getRowResult($(this));
                     if (val === 'PENDING') hasPending = true;
                     if (val === 'FAIL') hasFail = true;
                 });

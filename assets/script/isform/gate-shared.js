@@ -138,42 +138,54 @@ export async function renderEmployeeBadge(selector, empno, fallbackUser = null) 
 }
 
 export async function renderEmployeeList(selector, empnos = []) {
-    const list = parseJsonArray(empnos)
-        .map((v) =>
-            typeof v === 'object' && v !== null
-                ? String(v.SEMPNO || v.EMPNO || v.empno || '').trim()
-                : String(v || '').trim(),
-        )
-        .filter(Boolean);
+    const entries = parseJsonArray(empnos)
+        .map((v) => {
+            if (typeof v === 'object' && v !== null) {
+                const code = String(
+                    v.TESTER_EMPNO ||
+                        v.SEMPNO ||
+                        v.EMPNO ||
+                        v.empno ||
+                        v.testerInfo?.SEMPNO ||
+                        '',
+                ).trim();
+                return { code, fallbackUser: v.testerInfo || null };
+            }
+            return { code: String(v || '').trim(), fallbackUser: null };
+        })
+        .filter((e) => Boolean(e.code));
 
-    if (list.length === 0) {
+    if (entries.length === 0) {
         $(selector).html('<span class="text-gray-400">-</span>');
         return [];
     }
 
+    const renderChip = (user, code) => {
+        const org = [user.SDIV, user.SDEPT].filter(Boolean).join(' / ');
+        return `<div class="inline-flex items-center gap-2 bg-white border border-gray-300 px-3 py-1.5 rounded">
+            <span class="font-semibold text-sm text-gray-800">${escapeHtml(user.SNAME || code)}</span>
+            <span class="badge badge-sm badge-ghost font-mono">${escapeHtml(user.SEMPNO || code)}</span>
+            ${org ? `<span class="text-xs text-gray-500">${escapeHtml(org)}</span>` : ''}
+        </div>`;
+    };
+
     const items = await Promise.all(
-        list.map(async (code) => {
+        entries.map(async ({ code, fallbackUser }) => {
             try {
                 const user = await displayEmpInfo(code);
-                if (user) {
-                    const org = [user.SDIV, user.SDEPT]
-                        .filter(Boolean)
-                        .join(' / ');
-                    return `<div class="inline-flex items-center gap-2 bg-white border border-gray-300 px-3 py-1.5 rounded">
-                        <span class="font-semibold text-sm text-gray-800">${escapeHtml(user.SNAME || code)}</span>
-                        <span class="badge badge-sm badge-ghost font-mono">${escapeHtml(user.SEMPNO || code)}</span>
-                        ${org ? `<span class="text-xs text-gray-500">${escapeHtml(org)}</span>` : ''}
-                    </div>`;
-                }
+                if (user) return renderChip(user, code);
             } catch {
-                // Fallback to code only
+                // Fallback to API-provided user info or code only
+            }
+            if (fallbackUser && (fallbackUser.SNAME || fallbackUser.SEMPNO)) {
+                return renderChip(fallbackUser, code);
             }
             return `<span class="badge badge-sm badge-outline font-mono">${escapeHtml(code)}</span>`;
         }),
     );
 
     $(selector).html(`<div class="flex flex-wrap gap-2">${items.join('')}</div>`);
-    return list;
+    return entries.map((e) => e.code);
 }
 
 export function renderGateReference(row, empNo = '') {
@@ -355,13 +367,13 @@ export async function isCurrentUserApprover(formObj, empNo) {
     if (!emp) return false;
 
     const flowList = Array.isArray(formObj?.flow) ? formObj.flow : [];
-    const currentStep = flowList.find((c) => String(c.CSTEPST) === '3');
-    if (
-        String(formObj?.CST) === '1' &&
-        currentStep &&
-        (String(currentStep.VAPVNO || '').trim() === emp ||
-            String(currentStep.VREPNO || '').trim() === emp)
-    ) {
+    const isActiveApprover = flowList.some(
+        (c) =>
+            String(c.CSTEPST) === '3' &&
+            (String(c.VAPVNO || '').trim() === emp ||
+                String(c.VREPNO || '').trim() === emp),
+    );
+    if (String(formObj?.CST) === '1' && isActiveApprover) {
         return true;
     }
 
