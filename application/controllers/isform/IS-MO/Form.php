@@ -13,7 +13,7 @@ class Form extends MY_Controller {
         parent::__construct();
         $this->client = new Client(['verify' => false]);
         $this->formname = 'IS-MO';
-        $this->debug = false;
+        $this->debug = true;
     }
 
     private function getFormIsMo($condition = []) {
