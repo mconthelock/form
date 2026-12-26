@@ -101,14 +101,17 @@ export function getActiveApprovalContext(form, empNo) {
             (String(currentStep.VAPVNO ?? '').trim() === emp ||
                 String(currentStep.VREPNO ?? '').trim() === emp),
     );
-    const isCextdata01 =
-        Boolean(currentStep) && String(currentStep.CEXTDATA ?? '').trim() === '01';
+    const currentCext = String(currentStep?.CEXTDATA ?? '').trim();
+    const isCextdata01 = Boolean(currentStep) && currentCext === '01';
+    const isCextdata02 = Boolean(currentStep) && currentCext === '02';
 
     return {
         flowList,
         currentStep,
+        currentCext,
         isApprover,
         isCextdata01,
+        isCextdata02,
     };
 }
 

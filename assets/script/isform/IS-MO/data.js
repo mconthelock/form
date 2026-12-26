@@ -1,13 +1,14 @@
 import { fetchUtils } from '@amec/webasset/api/fetch-utils';
 
 const BASE_URL = `${process.env.APP_API}/form/is/is-mo`;
+const CBO_URL = `${process.env.APP_API}/form/is/is-cbo`;
 
-export async function getComputersIsMo(search = '') {
-    const query = search ? `?q=${encodeURIComponent(search)}` : '';
+export async function getComputersIsMo(uid = '') {
     try {
         const res = await fetchUtils({
-            url: `${BASE_URL}/computers${query}`,
-            method: 'GET',
+            url: `${CBO_URL}/get-device`,
+            method: 'POST',
+            data: uid ? { uid } : {},
         });
         return Array.isArray(res) ? res : [];
     } catch (error) {

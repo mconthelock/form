@@ -80,13 +80,6 @@
             </fieldset>
         </div>
 
-        <div class="flex items-center justify-between gap-3 pt-1">
-            <span id="plan-save-feedback" class="hidden text-sm"></span>
-            <button type="button" id="btn-save-plan" class="btn btn-primary gap-2 ml-auto">
-                <span class="loading loading-spinner loading-sm hidden"></span>
-                <i class="fi fi-rr-disk text-base"></i>
-                <span>บันทึกแผนการทำงาน (Save Schedule)</span>
-            </button>
-        </div>
+        <div id="plan-save-feedback" class="hidden text-sm"></div>
     </div>
 </div>

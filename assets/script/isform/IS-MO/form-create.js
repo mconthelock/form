@@ -70,9 +70,8 @@ async function initComputerSelect(selectedName = '', selectedUid = '') {
         seen.add(pcName);
         if (uid) computerUidMap.set(pcName, uid);
 
-        const label = uid ? `${pcName} (UID: ${uid})` : pcName;
         $select.append(
-            `<option value="${escapeHtml(pcName)}" data-uid="${escapeHtml(uid)}">${escapeHtml(label)}</option>`,
+            `<option value="${escapeHtml(pcName)}" data-uid="${escapeHtml(uid)}">${escapeHtml(pcName)}</option>`,
         );
     });
 
@@ -106,15 +105,7 @@ function bindEvents() {
 
     $(document).on('change', '#computer-name', function () {
         const val = String($(this).val() || '').trim();
-        const uid = computerUidMap.get(val) || '';
-        $('#computer-uid').val(uid);
-        if (uid) {
-            $('#computer-uid-hint').text(`UID: ${uid}`);
-        } else {
-            $('#computer-uid-hint').text(
-                'ดึงรายการจากฐานข้อมูลเครื่องคอมพิวเตอร์ (SWRULE) สามารถพิมพ์ค้นหาได้',
-            );
-        }
+        $('#computer-uid').val(computerUidMap.get(val) || '');
         $(this).removeClass('border-red-500');
         $(this).next('.select2-container').find('.select2-selection').removeClass('border-red-500');
     });

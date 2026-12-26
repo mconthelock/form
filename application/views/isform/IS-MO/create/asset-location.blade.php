@@ -16,9 +16,6 @@
                 <option value="">-- เลือกชื่อเครื่อง (Computer Name) --</option>
             </select>
             <input type="hidden" id="computer-uid" name="computer_uid" data-map="COMPUTER_UID" />
-            <div class="text-sm text-gray-500 mt-1" id="computer-uid-hint">
-                ดึงรายการจากฐานข้อมูลเครื่องคอมพิวเตอร์ (SWRULE) สามารถพิมพ์ค้นหาได้
-            </div>
         </fieldset>
 
         <fieldset class="fieldset">

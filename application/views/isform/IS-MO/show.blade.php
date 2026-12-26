@@ -20,13 +20,13 @@
             @include('isform/IS-MO/show/software-install')
         </section>
 
-        {{-- Section 04: Assignment & Work Schedule (Editable at step CEXTDATA = 01) --}}
-        <section id="plan-assignment-section" class="bg-gray-200 border border-gray-300">
+        {{-- Section 04: Assignment & Work Schedule (Shown only at CEXTDATA = 01, 02) --}}
+        <section id="plan-assignment-section" class="hidden bg-gray-200 border border-gray-300">
             @include('isform/IS-MO/show/plan-assignment')
         </section>
 
-        {{-- Section 05: Support Team Operation & Resolution --}}
-        <section id="support-action-section" class="bg-gray-200 border border-gray-300">
+        {{-- Section 05: Support Team Operation & Resolution (Shown only at CEXTDATA = 02) --}}
+        <section id="support-action-section" class="hidden bg-gray-200 border border-gray-300">
             @include('isform/IS-MO/show/support-action')
         </section>
 

@@ -6,21 +6,13 @@
     </div>
 </header>
 <div class="bg-white p-5 flex flex-col gap-5">
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <fieldset class="fieldset">
             <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">
                 Computer Name / ชื่อเครื่อง
             </legend>
             <div class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-10 text-base text-gray-800 font-mono font-semibold"
                 id="view-computer-name">-</div>
-        </fieldset>
-
-        <fieldset class="fieldset">
-            <legend class="fieldset-legend font-mono text-sm font-bold uppercase text-gray-700">
-                Computer UID
-            </legend>
-            <div class="bg-gray-50 border border-gray-300 px-3 py-2 min-h-10 text-base text-gray-800 font-mono"
-                id="view-computer-uid">-</div>
         </fieldset>
 
         <fieldset class="fieldset">

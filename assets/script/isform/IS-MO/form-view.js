@@ -13,7 +13,6 @@ import {
     DEFAULT_FORM_MST,
     REQ_TYPE_LABELS,
     PRIORITY_CONFIG,
-    SUPPORT_STATUS_CONFIG,
     escapeHtml,
     getFormKeys,
     getFormQueryPayload,
@@ -21,7 +20,6 @@ import {
     loadSupportUsers,
     renderFormHeaderAndInfo,
     renderAttachments,
-    setButtonLoading,
     setFeedback,
     toggleSoftwareSection,
 } from './shared.js';
@@ -33,6 +31,7 @@ let viewContext = {
     form: null,
     empNo: '',
     isCextdata01Approver: false,
+    isCextdata02Approver: false,
 };
 
 function formatWorkerText(row) {
@@ -57,21 +56,17 @@ function renderPlanSummary(row) {
 }
 
 function renderSupportSummary(row) {
-    const statusKey = Number(row.SUPPORT_STATUS || 1);
-    const statusCfg = SUPPORT_STATUS_CONFIG[statusKey] || SUPPORT_STATUS_CONFIG[1];
-
-    $('#view-support-status-badge')
-        .removeClass('badge-neutral badge-info badge-success badge-warning')
-        .addClass(statusCfg.badgeClass)
-        .text(statusCfg.label);
-
-    $('#view-support-pic').text(formatWorkerText(row));
     $('#view-actual-start').text(
         row.ACTUAL_START_DATE ? dayjs(row.ACTUAL_START_DATE).format('YYYY-MM-DD') : '-',
     );
     $('#view-actual-end').text(
         row.ACTUAL_END_DATE ? dayjs(row.ACTUAL_END_DATE).format('YYYY-MM-DD') : '-',
     );
+    const actualHours =
+        row.ACTUAL_HOURS !== null && row.ACTUAL_HOURS !== undefined && row.ACTUAL_HOURS !== ''
+            ? `${Number(row.ACTUAL_HOURS)} ชม.`
+            : '-';
+    $('#view-actual-hours').text(actualHours);
     $('#view-root-cause').text(row.ROOT_CAUSE || '-');
     $('#view-action-taken').text(row.ACTION_TAKEN || '-');
 }
@@ -187,7 +182,7 @@ function collectAndValidatePlanPayload() {
     };
 }
 
-async function savePlanSchedule({ silentSuccess = false } = {}) {
+async function savePlanSchedule() {
     const check = collectAndValidatePlanPayload();
     if (!check.valid) {
         setFeedback('#plan-save-feedback', check.errorMsg, 'error');
@@ -195,20 +190,19 @@ async function savePlanSchedule({ silentSuccess = false } = {}) {
         return false;
     }
 
-    const $btn = $('#btn-save-plan');
     setFeedback('#plan-save-feedback');
-    setButtonLoading($btn, true);
 
     try {
         const res = await updatePlanIsMo(check.payload);
         if (res?.data) {
             viewContext.row = res.data;
+            viewContext.form = res.data.form || viewContext.form;
             renderPlanSummary(res.data);
             renderSupportSummary(res.data);
-        }
-        setFeedback('#plan-save-feedback', 'บันทึกแผนการทำงานเรียบร้อยแล้ว', 'success');
-        if (!silentSuccess) {
-            await showMessage('บันทึกผู้ปฏิบัติงานและแผนการทำงานเรียบร้อยแล้ว', 'success');
+            if (res.data.form?.flow?.length > 0) {
+                $('#form-flow-wrap').removeClass('hidden');
+                await formFlowApproval(res.data.form);
+            }
         }
         return true;
     } catch (error) {
@@ -216,23 +210,15 @@ async function savePlanSchedule({ silentSuccess = false } = {}) {
         setFeedback('#plan-save-feedback', msg, 'error');
         await showMessage(msg, 'error');
         return false;
-    } finally {
-        setButtonLoading($btn, false);
     }
 }
 
 async function initSupportEditor(row) {
-    const $select = $('#support-pic');
-    await populateWorkerSelect($select, row, '-- เลือกผู้รับผิดชอบ (IS Support) --');
-
-    const defaultPic = row.SUPPORT_PIC || viewContext.empNo || '';
-    if (defaultPic) {
-        $select.val(defaultPic).trigger('change');
-    }
-
-    $('#support-status').val(String(row.SUPPORT_STATUS || 1));
     $('#support-root-cause').val(row.ROOT_CAUSE || '');
     $('#support-action-taken').val(row.ACTION_TAKEN || '');
+    if (row.ACTUAL_HOURS !== null && row.ACTUAL_HOURS !== undefined) {
+        $('#actual-hours').val(row.ACTUAL_HOURS);
+    }
 
     await setDatePicker({
         element: '#actual-start-date',
@@ -260,44 +246,86 @@ async function initSupportEditor(row) {
     $('#support-edit-wrap').removeClass('hidden');
 }
 
-async function handleSaveSupport() {
-    const $btn = $('#btn-save-support');
+function collectAndValidateSupportPayload() {
+    const actualStart = String($('#actual-start-date').val() || '').trim();
+    const actualEnd = String($('#actual-end-date').val() || '').trim();
+    const actualHours = Number($('#actual-hours').val());
+    const rootCause = String($('#support-root-cause').val() || '').trim();
+    const actionTaken = String($('#support-action-taken').val() || '').trim();
+
+    $('#support-edit-wrap').find('.border-red-500').removeClass('border-red-500');
+
+    let errorMsg = '';
+    if (!actualStart) {
+        $('#actual-start-date').addClass('border-red-500');
+        errorMsg = 'กรุณาระบุวันที่เริ่มดำเนินการ';
+    } else if (!actualEnd) {
+        $('#actual-end-date').addClass('border-red-500');
+        errorMsg = 'กรุณาระบุวันที่แล้วเสร็จ';
+    } else if (dayjs(actualEnd).isBefore(dayjs(actualStart), 'day')) {
+        $('#actual-end-date').addClass('border-red-500');
+        errorMsg = 'วันที่แล้วเสร็จต้องไม่น้อยกว่าวันที่เริ่มดำเนินการ';
+    } else if (!Number.isFinite(actualHours) || actualHours <= 0) {
+        $('#actual-hours').addClass('border-red-500');
+        errorMsg = 'กรุณาระบุชั่วโมงทำงานจริงให้ถูกต้อง (มากกว่า 0)';
+    } else if (!actionTaken) {
+        $('#support-action-taken').addClass('border-red-500');
+        errorMsg = 'กรุณาระบุรายละเอียดการดำเนินการแก้ไขหรือติดตั้ง';
+    }
+
+    if (errorMsg) {
+        return { valid: false, errorMsg };
+    }
+
+    return {
+        valid: true,
+        payload: {
+            ...getFormKeys({ numeric: true }),
+            SUPPORT_STATUS: 3,
+            ROOT_CAUSE: rootCause,
+            ACTION_TAKEN: actionTaken,
+            ACTUAL_START_DATE: actualStart,
+            ACTUAL_END_DATE: actualEnd,
+            ACTUAL_HOURS: actualHours,
+            SUPPORT_UPDATED_BY: viewContext.empNo,
+        },
+    };
+}
+
+async function saveSupportResult() {
+    const check = collectAndValidateSupportPayload();
+    if (!check.valid) {
+        setFeedback('#support-save-feedback', check.errorMsg, 'error');
+        await showMessage(check.errorMsg, 'warning');
+        return false;
+    }
+
     setFeedback('#support-save-feedback');
-    setButtonLoading($btn, true);
 
     try {
-        const payload = {
-            ...getFormKeys({ numeric: true }),
-            SUPPORT_PIC: String($('#support-pic').val() || '').trim(),
-            SUPPORT_STATUS: Number($('#support-status').val() || 1),
-            ROOT_CAUSE: String($('#support-root-cause').val() || '').trim(),
-            ACTION_TAKEN: String($('#support-action-taken').val() || '').trim(),
-            ACTUAL_START_DATE: String($('#actual-start-date').val() || '').trim() || undefined,
-            ACTUAL_END_DATE: String($('#actual-end-date').val() || '').trim() || undefined,
-            SUPPORT_UPDATED_BY: viewContext.empNo,
-        };
-
-        const res = await updateSupportIsMo(payload);
+        const res = await updateSupportIsMo(check.payload);
         if (res?.data) {
             viewContext.row = res.data;
             renderPlanSummary(res.data);
             renderSupportSummary(res.data);
         }
-        setFeedback('#support-save-feedback', 'บันทึกผลการดำเนินงานเรียบร้อยแล้ว', 'success');
-        await showMessage('บันทึกผลการดำเนินงานของทีม Support เรียบร้อยแล้ว', 'success');
+        return true;
     } catch (error) {
         const msg = error?.message || 'ไม่สามารถบันทึกผลการดำเนินงานได้';
         setFeedback('#support-save-feedback', msg, 'error');
         await showMessage(msg, 'error');
-    } finally {
-        setButtonLoading($btn, false);
+        return false;
     }
 }
 
 async function handleFormAction({ action, remark }) {
     try {
         if (action === 'approve' && viewContext.isCextdata01Approver) {
-            const saved = await savePlanSchedule({ silentSuccess: true });
+            const saved = await savePlanSchedule();
+            if (!saved) return;
+        }
+        if (action === 'approve' && viewContext.isCextdata02Approver) {
+            const saved = await saveSupportResult();
             if (!saved) return;
         }
 
@@ -357,7 +385,6 @@ async function initForm() {
     $('#view-title').text(row.TITLE || '-');
     $('#view-detail').text(row.DETAIL || '-');
     $('#view-computer-name').text(row.COMPUTER_NAME || '-');
-    $('#view-computer-uid').text(row.COMPUTER_UID || '-');
     $('#view-contact-tel').text(row.CONTACT_TEL || '-');
     $('#view-location').text(row.LOCATION || '-');
 
@@ -369,22 +396,61 @@ async function initForm() {
     }
 
     renderAttachments(row.files || [], { editable: false });
-    renderPlanSummary(row);
-    renderSupportSummary(row);
 
-    const { isApprover, isCextdata01 } = getActiveApprovalContext(row.form, empNo);
+    const { isApprover, isCextdata01, isCextdata02 } = getActiveApprovalContext(
+        row.form,
+        empNo,
+    );
     const isCompleted = String(row.form?.CST ?? '') === '2';
-    viewContext.isCextdata01Approver = isApprover && isCextdata01 && !isCompleted;
+    const hasPlanData = Boolean(
+        row.SUPPORT_PIC ||
+            row.PLAN_START_DATE ||
+            row.PLAN_END_DATE ||
+            (row.PLAN_HOURS !== null && row.PLAN_HOURS !== undefined && row.PLAN_HOURS !== ''),
+    );
+    const hasSupportResult = Boolean(
+        row.ROOT_CAUSE ||
+            row.ACTION_TAKEN ||
+            row.ACTUAL_START_DATE ||
+            row.ACTUAL_END_DATE ||
+            (row.ACTUAL_HOURS !== null &&
+                row.ACTUAL_HOURS !== undefined &&
+                row.ACTUAL_HOURS !== ''),
+    );
 
-    if (viewContext.isCextdata01Approver) {
-        await initPlanEditor(row);
-    } else if (isApprover && !isCompleted) {
-        await initSupportEditor(row);
+    const showPlanSection = isCextdata01 || isCextdata02 || hasPlanData || isCompleted;
+    const showSupportSection = isCextdata02 || hasSupportResult || isCompleted;
+
+    $('#plan-assignment-section').toggleClass('hidden', !showPlanSection);
+    $('#support-action-section').toggleClass('hidden', !showSupportSection);
+
+    viewContext.isCextdata01Approver = isApprover && isCextdata01 && !isCompleted;
+    viewContext.isCextdata02Approver = isApprover && isCextdata02 && !isCompleted;
+
+    if (showPlanSection) {
+        renderPlanSummary(row);
+        if (viewContext.isCextdata01Approver) {
+            await initPlanEditor(row);
+        }
     }
 
-    await formApprovalBtn(row.form, {
+    if (showSupportSection) {
+        renderSupportSummary(row);
+        if (viewContext.isCextdata02Approver) {
+            await initSupportEditor(row);
+        }
+    }
+
+    await formApprovalBtn(row.form || null, {
+        approve: true,
+        reject: true,
+        return: false,
+        remark: true,
         print: true,
-        onAction: handleFormAction,
+        empno: empNo,
+        onApprove: handleFormAction,
+        onReject: handleFormAction,
+        onReturn: handleFormAction,
     });
 
     if (row.form?.flow?.length > 0) {
@@ -395,8 +461,6 @@ async function initForm() {
 
 export function initIsMoViewForm() {
     $(document).ready(async function () {
-        $(document).on('click', '#btn-save-plan', () => savePlanSchedule());
-        $(document).on('click', '#btn-save-support', handleSaveSupport);
         await initForm();
     });
 }
