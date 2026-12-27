@@ -1,4 +1,5 @@
 import { initDevCreateForm } from '../IS-DEV/form-create.js';
+import { checkPendingApprovalsBeforeCreate } from './pending-approvals.js';
 
 initDevCreateForm({
     defaultFormMst: {
@@ -8,4 +9,6 @@ initDevCreateForm({
     },
     fixedCategory: 1,
     maxRequestType: 2,
+    beforeCreateInit: ({ empno }) =>
+        checkPendingApprovalsBeforeCreate({ empno }),
 });

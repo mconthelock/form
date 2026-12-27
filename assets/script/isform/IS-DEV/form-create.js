@@ -87,10 +87,22 @@ export function initDevCreateForm(options = {}) {
     $(document).ready(async function () {
         const mode = $('#MODE').val();
         const nrunno = intVal($('#NRUNNO').val());
+        const isEditMode = mode == '2' || nrunno > 0;
         await formHeader({
             CST: '0',
             formmst: defaultFormMst,
         });
+
+        if (!isEditMode && typeof options.beforeCreateInit === 'function') {
+            const shouldContinue = await options.beforeCreateInit({
+                empno: $('#EMPNO').val(),
+                defaultFormMst,
+            });
+            if (shouldContinue === false) {
+                return;
+            }
+        }
+
         await formHeaderInfo(
             {
                 VREQNO: $('#EMPNO').val(),
