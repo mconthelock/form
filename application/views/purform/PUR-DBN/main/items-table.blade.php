@@ -25,7 +25,7 @@
                 <tbody id="purdbn-items-tbody">
                     <tr>
                         <td colspan="9" class="text-center py-6 opacity-60">
-                            Load a QC Claim Slip (QC-SCL) above to pre-fill Debit Note line items.
+                            Load a QC Claim Slip (QA-SCL) above to pre-fill Debit Note line items.
                         </td>
                     </tr>
                 </tbody>

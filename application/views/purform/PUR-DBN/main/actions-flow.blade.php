@@ -12,7 +12,7 @@
     {{-- Approver Decision Panel (PUR SEM / PUR DEM / ACC) --}}
     <div id="purdbn-approver-panel" class="hidden bg-base-200 p-4 space-y-3 border border-base-300">
         <h3 class="text-base font-bold text-primary">
-            Approver Decision (Final Approve adjusts PO Qty, closes QC-SCL &amp; notifies ACC)
+            Approver Decision (Final Approve adjusts PO Qty, closes QA-SCL &amp; notifies ACC)
         </h3>
         <textarea
             id="purdbn-approver-remark"

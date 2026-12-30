@@ -39,6 +39,23 @@ export async function saveClaimSlip(payload) {
 	});
 }
 
+export async function updateClaimPricing(claimId, payload) {
+	return fetchUtils(
+		`${API_BASE}/pursys/claims/${encodeURIComponent(claimId)}/pricing`,
+		{
+			method: "POST",
+			body: payload,
+		},
+	);
+}
+
+export async function searchVendors(keyword = "") {
+	return fetchUtils(`${API_BASE}/pursys/vendors/search`, {
+		method: "POST",
+		body: { keyword, page: 1, limit: 50 },
+	});
+}
+
 export async function triggerClaimFlowHook(payload) {
 	return fetchUtils(`${API_BASE}/pursys/claims/flow-hook`, {
 		method: "POST",

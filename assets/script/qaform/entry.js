@@ -8,8 +8,8 @@ module.exports = {
 	cnview: "./assets/script/qaform/QA-CN/cnview.js", //CN page
 	cn: "./assets/script/qaform/QA-CN/cn.js", //CN form page
 
-	// QC-SCL : Quality Claim Slip
-	qcScl: "./assets/script/qaform/QC-SCL/index.js", //QC-SCL form page
+	// QA-SCL : Quality Claim Slip
+	qaScl: "./assets/script/qaform/QA-SCL/index.js", //QA-SCL form page
 
 	// QA-INS : E-Self Inspection and Authorize
 	eSelf: "./assets/script/qaform/QA-INS/index.js", //E-Self Inspection page

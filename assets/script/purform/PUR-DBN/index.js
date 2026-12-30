@@ -191,7 +191,7 @@ async function loadPrefillFromClaim({ claimSlipId, sclNo, mainCsId }) {
 			const rows = searchRes?.data ?? [];
 			const matched = rows.find((c) => Number(c.MAIN_CSID) === Number(mainCsId));
 			if (!matched) {
-				showErrorMessage(`QC-SCL not found for SCM Claim #${mainCsId}`);
+				showErrorMessage(`QA-SCL not found for SCM Claim #${mainCsId}`);
 				return;
 			}
 			res = await getPrefillByClaimId(matched.ID, vatRate);
@@ -248,7 +248,7 @@ async function handleSave(targetStatus) {
 	const vendorCode = ($("#purdbn-vendor-code").val() || "").trim();
 
 	if (!sclNo || !ordId || !poNo) {
-		showErrorMessage("Please load a valid QC Claim Slip (QC-SCL) first.");
+		showErrorMessage("Please load a valid QC Claim Slip (QA-SCL) first.");
 		return;
 	}
 
@@ -316,7 +316,7 @@ async function handleDecision(action) {
 
 	const confirmMsg =
 		action === "APPROVED"
-			? "Confirm Final Approval? This will reduce PO quantity in SCM, close QC-SCL, notify Accounting (ACC), and auto-close the PO if 100% fulfilled."
+			? "Confirm Final Approval? This will reduce PO quantity in SCM, close QA-SCL, notify Accounting (ACC), and auto-close the PO if 100% fulfilled."
 			: `Confirm action: ${action}?`;
 
 	const confirmed = await showConfirm({

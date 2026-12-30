@@ -49,7 +49,7 @@
                 </div>
             </div>
             <div id="purdbn-acc-note" class="text-xs opacity-75">
-                Upon Final Approval, the system automatically adjusts PO line quantities in SCM, closes the linked QC-SCL, notifies Accounting (ACC), and auto-closes the PO if Net Good Qty reaches 100%.
+                Upon Final Approval, the system automatically adjusts PO line quantities in SCM, closes the linked QA-SCL, notifies Accounting (ACC), and auto-closes the PO if Net Good Qty reaches 100%.
             </div>
         </div>
     </div>

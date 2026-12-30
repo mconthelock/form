@@ -7,7 +7,7 @@ class form extends MY_Controller {
     }
 
     /**
-     * GET /form/qaform/QC-SCL/form/main?no=28&orgNo=000401&y=26&y2=2026&runNo=...&empno=...&ordId=...&poNo=...&claimId=...
+     * GET /form/qaform/QA-SCL/form/main?no=28&orgNo=000401&y=26&y2=2026&runNo=...&empno=...&ordId=...&poNo=...&claimId=...
      */
     public function main() {
         $empno = $this->input->get('empno') ?: ($_SESSION['user']->SEMPNO ?? '');
@@ -19,12 +19,18 @@ class form extends MY_Controller {
             'NRUNNO' => (int)$this->input->get('runNo'),
         ];
 
-        $this->views('qaform/QC-SCL/main', [
+        $mode = strtoupper((string)($this->input->get('mode') ?: ''));
+        if (!in_array($mode, ['PO', 'MANUAL'], true)) {
+            $mode = '';
+        }
+
+        $this->views('qaform/QA-SCL/main', [
             'formKey' => $formKey,
             'empno'   => $empno,
             'ordId'   => $this->input->get('ordId') ?: '',
             'poNo'    => $this->input->get('poNo') ?: '',
             'claimId' => $this->input->get('claimId') ?: '',
+            'mode'    => $mode,
         ]);
     }
 }
