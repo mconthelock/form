@@ -7,7 +7,7 @@ import { showErrorMessage, showConfirm } from '@amec/webasset/utils';
 import { setSelect2 } from '@amec/webasset/select2';
 import { createTable } from '@amec/webasset/dataTable';
 import { tableOption, tableFillSelect } from '../../utils';
-import { getFormMaster, getFormDept } from '../../service';
+import { getFormMaster, getFormDept, getFormMasterGroup } from '../../service';
 import { updateFormMaster } from './data';
 
 var table;
@@ -113,7 +113,7 @@ async function exportFormMaster() {
                 vaname: row.VANAME ?? '',
                 vname: row.VNAME ?? '',
                 vdesc: row.VDESC ?? '',
-                group: row.formmstGroup == null ? 'General' : '',
+                group: row.groupName || 'General',
                 status: row.CSTATUS === '1' ? 'Active' : 'Inactive',
             });
         });
@@ -139,13 +139,26 @@ async function exportFormMaster() {
 }
 
 async function reloadTable() {
-    const data = await getFormMaster();
-    const dept = await getFormDept();
+    const [data, dept, groups] = await Promise.all([
+        getFormMaster(),
+        getFormDept(),
+        getFormMasterGroup(),
+    ]);
     const mergedData = data.map((item) => {
         const deptInfo = dept.find((d) => d.link.includes(item.VORGNO));
+        const matchedGroup =
+            item.formmstGroup ||
+            (item.VDIR != null && deptInfo
+                ? groups.find(
+                      (g) =>
+                          deptInfo.link.includes(g.VGROUPORG) &&
+                          String(g.VGROUP) === String(item.VDIR),
+                  )
+                : null);
         return {
             ...item,
             deptname: deptInfo ? deptInfo : null,
+            groupName: matchedGroup?.VGROUPNAME || 'General',
         };
     });
     await populateFilters(mergedData, dept);
@@ -153,7 +166,7 @@ async function reloadTable() {
         await createTableOption(mergedData);
     } else {
         table.clear();
-        table.rows.add(data);
+        table.rows.add(mergedData);
         table.draw();
     }
 }
@@ -226,11 +239,10 @@ async function createTableOption(data) {
         },
 
         {
-            data: 'formmstGroup',
+            data: 'groupName',
             title: 'Group',
-            render: function (data, type, row) {
-                if (data == null) return 'General';
-                return '';
+            render: function (data) {
+                return data || 'General';
             },
         },
         {

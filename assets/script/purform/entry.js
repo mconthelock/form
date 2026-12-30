@@ -30,4 +30,13 @@ module.exports = {
 
     // PUR-CUS
     purCustoms: './assets/script/purform/PUR-CUS/index.js',
+
+    // PUR-PR
+    purPr: './assets/script/purform/PUR-PR/index.js',
+
+    // PUR-VUSR (Vendor User Master Change Approval)
+    purVusr: './assets/script/purform/PUR-VUSR/index.js',
+
+    // PUR-DBN (Purchase Debit Note)
+    purDbn: './assets/script/purform/PUR-DBN/index.js',
 };

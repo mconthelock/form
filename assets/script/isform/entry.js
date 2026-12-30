@@ -62,6 +62,9 @@ module.exports = {
     form3Edit: './assets/script/isform/FORM-3/index.js',
     form3View: './assets/script/isform/FORM-3/view.js',
 
+    //FORM-4: Post-Implementation Evaluation
+    form4View: './assets/script/isform/FORM-4/view.js',
+
     //IS-SPEC: Specification Approval
     specFormView: './assets/script/isform/IS-SPEC/view.js',
 
@@ -78,4 +81,8 @@ module.exports = {
     //IS-MO: Hardware Repair, Software Issue & Software Installation
     isMo: './assets/script/isform/IS-MO/index.js',
     isMoView: './assets/script/isform/IS-MO/view.js',
+
+    //IS-PUR: Procurement System User Registration & Special Permissions
+    isPur: './assets/script/isform/IS-PUR/index.js',
+    isPurView: './assets/script/isform/IS-PUR/view.js',
 };
